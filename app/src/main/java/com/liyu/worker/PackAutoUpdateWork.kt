@@ -57,8 +57,10 @@ class PackAutoUpdateWork(
                 if (!from.renameTo(to)) throw java.io.IOException("rename failed")
             }
             val installer = PackInstaller(root, store, PackInstaller.HttpFetcher())
-            // 自定义源优先、官方源兜底：与「检查更新」走同一份来源列表。
-            val candidates = PackSources.candidates(PackSources.readCustom(applicationContext))
+            // 自定义源按用户顺序在前、官方源兜底：与页面上的「检查更新」共用同一份来源列表。
+            // 一个源取不到清单才换下一个；全部失败时结果里的 detail 会写明试过几个源。
+            val candidates = PackSources.candidatesOf(applicationContext)
+            Timber.i("PackAutoUpdate 清单源 %d 个：%s", candidates.size, candidates.joinToString(" → "))
             when (val result = installer.checkAndUpdate(candidates, onSource = { Timber.i("PackAutoUpdate 清单源：%s", it) })) {
                 is UpdateResult.Success -> {
                     Timber.i("PackAutoUpdate 成功：%s", result.display())

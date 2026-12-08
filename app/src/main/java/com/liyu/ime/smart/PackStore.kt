@@ -114,6 +114,28 @@ class PackStore(
         )
     }
 
+    /**
+     * 用户在词条页删掉几条词条后回写包体指纹：`bytes/sha256` 换成新文件的值，
+     * `version/installedAt/title/checkedAt` 原样保留。
+     *
+     * 保留 version 是关键：「检查更新」只按 version 判断（见 PackInstaller.isNewer），
+     * 所以本地删过词条的包不会因为哈希变化被当成坏包重下或被无谓覆盖。字段集合不变，
+     * 旧版本客户端读这份 JSON 也不会崩（[json] 同时忽略未知字段、缺省有默认值）。
+     *
+     * 未安装的 id 不会凭空生成记录，直接返回当前状态。
+     */
+    fun recordLocalEdit(id: String, bytes: Long, sha256: String): State = synchronized(lock) {
+        require(bytes >= 0) { "词包字节数无效" }
+        require(PackManifest.isValidSha256(sha256)) { "词包校验值无效" }
+        val state = read()
+        val previous = state.packs[id] ?: return@synchronized state
+        val next = previous.copy(bytes = bytes, sha256 = sha256.lowercase())
+        if (next == previous) return@synchronized state
+        val updated = state.copy(packs = state.packs + (id to next))
+        write(updated)
+        updated
+    }
+
     /** 记录一次失败原因，供 UI 在其后展示。不改变任何已安装版本。 */
     fun recordFailure(reason: String, packId: String? = null, at: Long = now()): State = update {
         it.copy(lastCheckTime = at, lastFailure = reason.take(300), lastFailurePackId = packId)

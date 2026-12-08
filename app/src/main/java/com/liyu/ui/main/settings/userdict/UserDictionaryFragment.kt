@@ -98,7 +98,7 @@ class UserDictionaryFragment : SettingsPageFragment() {
         val snapshot = builder.group()
         builder.row(snapshot, "从快照恢复") { restoreSnapshot() }
         builder.space(8)
-        builder.note("点一行备份、导入、导出、清空")
+        builder.note("点一行查看词条、备份、导入、导出、清空")
     }
 
     /** user_dict 名 → 用户看得懂的短标题；未知名字原样显示，不猜。 */
@@ -182,6 +182,9 @@ class UserDictionaryFragment : SettingsPageFragment() {
         if (busy) return
         val ctx = requireContext()
         PopupMenu(ctx, anchor).apply {
+            menu.item("查看词条") {
+                UserDictEntriesActivity.start(ctx, dictName)
+            }
             menu.item(R.string.backup) {
                 lifecycleScope.launch {
                     val ok = withContext(Dispatchers.IO) { UserDictManager.backupUserDict(dictName) }

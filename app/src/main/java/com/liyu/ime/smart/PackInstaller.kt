@@ -134,11 +134,14 @@ class PackInstaller(
     ): UpdateResult = checkAndUpdate(listOf(manifestUrl), appVersion, progress)
 
     /**
-     * 依次尝试多个清单地址（自定义源优先，官方源兜底）。
+     * 依次尝试多个清单地址（自定义源按用户顺序在前，官方源兜底，即 `PackSources.candidatesOf`）。
      *
      * 只有"清单这一层"失败（连不上、HTTP 非 200、清单格式无效）才回落下一个地址；一旦在某个
      * 源上开始安装词包就不再切换，否则同一批词包会一半来自 A 源、一半来自 B 源。
      * [onSource] 在每次真正尝试前回调，调用方据此说明"这次用的是哪个源"。
+     *
+     * 所有地址都在清单层失败时返回**最后一个**失败（类型不变，404/校验失败仍能各自提示），
+     * 但 detail 里会写清试过几个源、最后一个的失败原因 —— 只报"连不上"会让用户以为只试了一个。
      */
     fun checkAndUpdate(
         candidates: List<String>,
@@ -146,15 +149,42 @@ class PackInstaller(
         progress: (Long, Long) -> Unit = { _, _ -> },
         onSource: (String) -> Unit = {},
     ): UpdateResult {
-        require(candidates.isNotEmpty()) { "没有可用的清单地址" }
-        var lastManifestFailure: UpdateResult? = null
-        for (url in candidates.distinct()) {
+        val urls = candidates.mapNotNull { it.trim().takeIf { url -> url.isNotEmpty() } }.distinct()
+        require(urls.isNotEmpty()) { "没有可用的清单地址" }
+        var lastFailure: UpdateResult? = null
+        for (url in urls) {
             onSource(url)
             val attempt = checkOnce(url, appVersion, progress)
             if (!attempt.manifestLevel) return attempt.result
-            lastManifestFailure = attempt.result
+            lastFailure = attempt.result
         }
-        return lastManifestFailure ?: UpdateResult.NetworkError(detail = "没有可用的清单地址")
+        val last = lastFailure ?: return UpdateResult.NetworkError(detail = "没有可用的清单地址")
+        return summarizeFailures(urls.size, last)
+    }
+
+    /**
+     * 全部列表源都失败时的汇总。
+     *
+     * 保留最后一个失败的类型（HTTP 404 仍然是 [UpdateResult.NetworkError.httpCode] = 404，
+     * 清单格式问题仍然是 [UpdateResult.BadPack]），只把"试过几个源 + 最后一个原因"补进
+     * [UpdateResult.detail]，这样页面上既有的分类提示不受影响，又能看到确实轮完了所有源。
+     */
+    private fun summarizeFailures(
+        tried: Int,
+        last: UpdateResult,
+    ): UpdateResult {
+        if (tried <= 1) return last
+        val reason = when (last) {
+            is UpdateResult.NetworkError -> last.detail ?: last.message
+            is UpdateResult.BadPack -> last.reason
+            else -> return last
+        }
+        val detail = "已试 $tried 个清单源均失败，最后一个：$reason"
+        return when (last) {
+            is UpdateResult.NetworkError -> last.copy(detail = detail.take(160))
+            is UpdateResult.BadPack -> last.copy(detail = detail.take(160))
+            else -> last
+        }
     }
 
     /** 一次尝试的结果，以及失败是否只发生在"取清单"这一层（决定要不要回落下一个地址）。 */

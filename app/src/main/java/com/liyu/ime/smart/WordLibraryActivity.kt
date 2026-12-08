@@ -193,7 +193,9 @@ class WordLibraryActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (!busy && resolveDark() != dark) render()
+        // 从「更新来源」、词包查看等子页返回时，来源数量与已装词包都可能变了，
+        // 这里统一重画一次（render 会保留当前滚动位置）。
+        if (!busy) render()
     }
 
     @Suppress("DEPRECATION")
@@ -344,7 +346,16 @@ class WordLibraryActivity : Activity() {
         }
         val ui = SettingsBuilder(this, dark)
 
-        // ① 词库：我的词条与自动学习是同一个模块的两个入口。
+        // ① 公开词包：主词库随安装包，检查更新只动可选词包；放在最上面。
+        caption(body, palette, "公开词包")
+        statusCard(body, palette)
+        body.addView(gap(12))
+        installedPacksCard(body, palette, ui)
+        body.addView(gap(12))
+        autoUpdateCard(body, palette)
+        body.addView(gap(18))
+
+        // ② 词库：我的词条与自动学习是同一个模块的两个入口。
         caption(body, palette, "词库")
         entriesCard(body, palette)
         importPreviewCard(body, palette)
@@ -356,7 +367,7 @@ class WordLibraryActivity : Activity() {
         body.addView(learn)
         body.addView(gap(18))
 
-        // ② 联想规则：独立模块，不再和词库并列成"三套词库"。
+        // ③ 联想规则：独立模块，不再和词库并列成"三套词库"。
         caption(body, palette, "联想规则")
         val rules = group(palette)
         ui.row(rules, "本地规则", summary = "触发词、推荐、邮箱后缀") {
@@ -365,12 +376,8 @@ class WordLibraryActivity : Activity() {
         body.addView(rules)
         body.addView(gap(18))
 
-        // ③ 公开词包：主词库随安装包，检查更新只动可选词包。
-        caption(body, palette, "公开词包")
-        statusCard(body, palette)
-        body.addView(gap(12))
-        autoUpdateCard(body, palette)
-        body.addView(gap(12))
+        // ④ 其它：公开输入方案与来源说明。
+        caption(body, palette, "其它")
         val catalog = group(palette)
         ui.row(catalog, "公开输入方案", summary = "来源、安装与管理") {
             if (!busy) startActivity(Intent(this, SchemaCatalogActivity::class.java))
@@ -537,7 +544,7 @@ class WordLibraryActivity : Activity() {
         )
 
         SettingsBuilder(this, dark).row(card, "更新来源", value = sourceLabel()) {
-            if (!busy) showSourceDialog()
+            if (!busy) PackSourceManagerActivity.start(this)
         }
         cardDivider(card, palette)
 
@@ -560,7 +567,10 @@ class WordLibraryActivity : Activity() {
     }
 
     /** 「更新来源」右侧短值：官方 / 自定义。完整地址只在弹窗里出现。 */
-    private fun sourceLabel(): String = if (PackSources.readCustom(this) == null) "官方" else "自定义"
+    private fun sourceLabel(): String {
+        val count = PackSources.readAll(this).size
+        return if (count == 0) "官方" else "官方 + $count 个自定义"
+    }
 
     /** 顶部卡片的状态。图标、颜色、标题、正文都从这里取，避免再出现「绿勾 + 检查未完成」。 */
     private enum class CheckState { BUNDLED, UP_TO_DATE, FAILED }
@@ -1697,7 +1707,6 @@ class WordLibraryActivity : Activity() {
         render()
         tasks.launch {
             try {
-                val custom = PackSources.readCustom(this@WordLibraryActivity)
                 var source = ""
                 val result = withContext(Dispatchers.IO) {
                     val installer = PackInstaller(
@@ -1709,7 +1718,7 @@ class WordLibraryActivity : Activity() {
                     )
                     var last = 0L
                     // 自定义源优先，清单层失败才回落官方源；两个源都不通时返回最后一个失败。
-                    installer.checkAndUpdate(PackSources.candidates(custom), appVersionCode(), { done, total ->
+                    installer.checkAndUpdate(PackSources.candidatesOf(this@WordLibraryActivity), appVersionCode(), { done, total ->
                         val now = System.currentTimeMillis()
                         if (now - last > 200) {
                             last = now
@@ -1726,7 +1735,7 @@ class WordLibraryActivity : Activity() {
                         }
                     }, onSource = { source = it })
                 }
-                applyCheckResult(result, custom, source)
+                applyCheckResult(result, source)
                 packState = withContext(Dispatchers.IO) { packs.read() }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
@@ -1750,21 +1759,18 @@ class WordLibraryActivity : Activity() {
      * 把一次检查的结论落到卡片上：成功才写 [resultLine]，失败写 [checkProblem]，
      * 这样导入/删除等操作的反馈不会被更新检查的结论顶掉，也不会反过来污染顶部状态。
      *
-     * [custom] 是本次实际配置的自定义源（null = 只用官方），[source] 是真正出结果的那一个地址；
-     * 两者不同就说明自定义源失败、已回落官方，必须说出来，不能让用户以为自定义源生效了。
+     * [source] 是真正出结果的那一个清单地址；多源失败聚合由 [PackInstaller] 写在 detail 里，
+     * 这里只把结论落到卡片上。
      */
     private fun applyCheckResult(
         result: UpdateResult,
-        custom: String?,
         source: String,
     ) {
-        val fallback = custom != null && source.isNotEmpty() && source != custom && result !is UpdateResult.Cancelled
-        resultLine = buildString {
-            if (result is UpdateResult.Success) append(result.display())
-            if (fallback) {
-                if (isNotEmpty()) append(" · ")
-                append("自定义源不可用，已用官方源")
-            }
+        resultLine = when {
+            result is UpdateResult.Success -> result.display()
+            result is UpdateResult.NoUpdate && source.isNotEmpty() ->
+                "已是最新（来自 ${source.substringAfter("//").substringBefore("/")}）"
+            else -> ""
         }
         checkProblem = when (result) {
             is UpdateResult.Success, is UpdateResult.NoUpdate, is UpdateResult.Cancelled -> ""
@@ -1778,110 +1784,22 @@ class WordLibraryActivity : Activity() {
         resultIsFailure = checkProblem.isNotEmpty()
     }
 
-    /**
-     * 「更新来源」弹窗：输入 https 清单地址 → 先实际取一次并解析，确认格式与可达性后再保存。
-     * 保存失败或校验失败都保留原设置，检查更新继续走官方源。
-     */
-    private fun showSourceDialog() {
-        val palette = pagePalette
-        var field: EditText? = null
-        val dialog =
-            GlassDialog(this, SettingsPalette.isNightMode(this)).apply {
-                title("更新来源")
-                content {
-                    addView(
-                        TextView(this@WordLibraryActivity).apply {
-                            text = "https 清单地址，格式同官方"
-                            textSize = 13f
-                            setTextColor(palette.muted)
-                            setPadding(dp(20), 0, dp(20), dp(6))
-                        },
-                    )
-                    val input =
-                        EditText(this@WordLibraryActivity).apply {
-                            setSingleLine(true)
-                            textSize = 15f
-                            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                            hint = PackSources.OFFICIAL
-                            setText(PackSources.readCustom(this@WordLibraryActivity).orEmpty())
-                            setSelection(text.length)
-                            setTextColor(palette.ink)
-                            setHintTextColor(palette.muted)
-                            background = null
-                            setPadding(dp(20), dp(8), dp(20), dp(8))
-                        }
-                    field = input
-                    addView(input, LinearLayout.LayoutParams(-1, -2))
-                    addView(
-                        TextView(this@WordLibraryActivity).apply {
-                            text = "留空即恢复官方源"
-                            textSize = 13f
-                            setTextColor(palette.muted)
-                            setPadding(dp(20), dp(6), dp(20), 0)
-                        },
-                    )
-                }
-                buttons(
-                    cancelLabel = "取消",
-                    positiveLabel = "保存",
-                    onPositive = {
-                        verifyAndSaveSource(field?.text?.toString().orEmpty())
-                    },
-                )
+    /** 已安装的公开词包：一行一个，点进去看词条。没装过时不占位置。 */
+    private fun installedPacksCard(
+        body: LinearLayout,
+        palette: Palette,
+        ui: SettingsBuilder,
+    ) {
+        if (packState.packs.isEmpty()) return
+        val card = group(palette)
+        packState.packs.entries.sortedBy { it.key }.forEachIndexed { index, (id, pack) ->
+            if (index > 0) cardDivider(card, palette)
+            val title = pack.title.ifBlank { id }
+            ui.row(card, title, summary = "查看词条", value = "v${pack.version} · ${formatBytes(pack.bytes)}") {
+                if (!busy) PackEntriesActivity.start(this, id, title)
             }
-        dialog.show()
-    }
-
-    /** 校验并保存自定义源；空串表示恢复官方。校验过程走页面进度条，失败只提示、不改设置。 */
-    private fun verifyAndSaveSource(raw: String) {
-        if (busy) return
-        val text = raw.trim()
-        if (text.isEmpty()) {
-            PackSources.writeCustom(this, null)
-            resultLine = "已恢复官方源"
-            resultIsFailure = false
-            render()
-            return
         }
-        val url = PackSources.normalize(text)
-        if (url == null || url.isEmpty()) {
-            checkProblem = "自定义源需要 https 清单地址"
-            resultIsFailure = true
-            render()
-            return
-        }
-        busy = true
-        progressText = "正在校验自定义源…"
-        progressPercent = -1
-        checkProblem = ""
-        render()
-        tasks.launch {
-            val failure = withContext(Dispatchers.IO) {
-                runCatching { readManifest(url) }.fold(onSuccess = { "" }, onFailure = { it.message ?: "无法读取清单" })
-            }
-            busy = false
-            progressText = ""
-            if (failure.isEmpty()) {
-                PackSources.writeCustom(this@WordLibraryActivity, url)
-                resultLine = "已保存自定义源"
-                resultIsFailure = false
-            } else {
-                checkProblem = "自定义源不可用：${failure.take(80)}，仍用官方源"
-                resultIsFailure = true
-            }
-            render()
-        }
-    }
-
-    /** 只取一次清单并按与检查更新完全相同的规则解析，用于保存前校验。 */
-    private fun readManifest(url: String): PackManifest {
-        val buffer = ByteArrayOutputStream()
-        PackInstaller.HttpFetcher().fetch(url, PackManifest.MAX_MANIFEST_BYTES.toLong(), { _, _ -> }) { chunk, count ->
-            require(buffer.size() + count <= PackManifest.MAX_MANIFEST_BYTES) { "清单超过 256 KB" }
-            buffer.write(chunk, 0, count)
-        }
-        require(buffer.size() > 0) { "清单是空的" }
-        return PackManifest.parse(buffer.toByteArray())
+        body.addView(card)
     }
 
     private fun appVersionCode(): Int = try {

@@ -128,11 +128,21 @@ object RimeDaemon {
      *
      * [beforeStartup] 在 `finalize()` 之后、`startup()` 之前执行：那一瞬间 engine 全部
      * 销毁，userdb 的 LevelDB 锁已释放，适合做「先关闭库、再删库」这类磁盘操作。
-     * 默认 null 时行为与原来完全一致。
+     * 注意此刻 `RimeFinalize` 已经清掉组件注册表，`user_dict_iterator` / `export_user_dict`
+     * 这类 levers 接口会取不到 `userdb` 组件，只能做纯磁盘操作。
+     *
+     * [afterStartup] 在 `startup()` 成功、lifecycle 就绪之后、**第一次建会话之前**执行：
+     * 此时模块（含 levers）已重新加载，而 userdb 还没被任何 session 的 `Memory` 打开
+     * （`user_dictionary.cc` 的 `UserDictionary::Load` 只有会话建起来才会 `Open()`），
+     * 所以既能调 levers 的导出/导入，又不受 LevelDB 锁影响。两个钩子默认都是 null，
+     * 行为与原来完全一致。
      *
      * Must run in the caller's scope: Rime's lifecycle scope is cancelled by finalize().
      */
-    suspend fun restartRimeAndAwaitReady(beforeStartup: (() -> Unit)? = null) = modelRestartMutex.withLock {
+    suspend fun restartRimeAndAwaitReady(
+        beforeStartup: (() -> Unit)? = null,
+        afterStartup: (() -> Unit)? = null,
+    ) = modelRestartMutex.withLock {
         withContext(Dispatchers.IO) {
             val sessionName = "model-reload-ready-barrier"
             modelReloading.value = true
@@ -159,6 +169,8 @@ object RimeDaemon {
                         check(realRime.startup()) { "输入引擎无法启动，请重新打开输入法" }
                     }
                     realRime.lifecycle.whenReady { }
+                    // 窗口：模块已加载、还没有会话，userdb 尚未被打开。
+                    afterStartup?.invoke()
                     val initialSchema = awaitNativeSchema()
                     if (initialSchema != previousSchema) {
                         check(rimeImpl.selectSchema(previousSchema)) { "无法恢复输入方案 $previousSchema" }
