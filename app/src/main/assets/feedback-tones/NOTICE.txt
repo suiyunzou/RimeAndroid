@@ -1,0 +1,67 @@
+Key sounds in this folder
+=========================
+
+Everything here is either this project's own work or comes from a public upstream
+repository under the licence named below. No file is copied from a proprietary
+application. `manifest.json` records the final SHA-256, sample rate and frame
+count for all 136 shipped WAV files. Build-time `../checksums.json` is generated.
+
+1. Retired synthesized tones
+----------------------------
+crisp.wav, soft.wav and deep.wav were removed in commit ea0f0e6. They are not
+part of the current shipped resources or final manifest.
+
+2. Mechvibes recordings
+-----------------------
+Cherry MX Blue / Brown / Red / Black, Topre Purple Hybrid, Everglide Oreo,
+Everglide Crystal Purple. Adapted from Mechvibes by Hải Nguyễn.
+  Source:   https://github.com/hainguyents13/mechvibes
+  Revision: 56d7135bcdf6ceb7fe2f4e06f8ca0903277a9e68
+  License:  MIT, full text in LICENSE-Mechvibes.txt
+  Changes:  press/release timings for a letter, Space, Backspace and Enter;
+            mono PCM, limited gain, 1.5 ms edge fades.
+  Files:    mx_blue-*, mx_brown-*, mx_red-*, mx_black-*, topre-*, oreo-*, crystal-*
+  Initial extraction provenance and hashes: recordings-provenance.json
+  Initial extraction tool: tools/prepare_mechanical_tones.py
+  Later loudness-normalized output hashes: manifest.json
+
+3. KBSim recordings
+-------------------
+Buckling Spring, Alps SKCM Blue, Kailh Box Navy, NK Cream, Durock Alpaca,
+Gateron Black Ink V2, Gateron Red Ink V2, JWK Turquoise Tealios, Holy Panda,
+Cherry MX Black (new recording). Recorded by Thomas Lai.
+  Source:   https://github.com/tplai/kbsim  (src/assets/audio)
+  License:  MIT, full text in LICENSE-kbsim.txt
+  Changes:  decoded to mono, onset-trimmed, cut to 80 ms, 1.5 ms edge fade,
+            resampled to 48 kHz, gain normalized per file.
+  Files:    buckling-spring-*, alps-blue-*, kailh-box-navy-*, cream-*, alpaca-*,
+            gateron-black-ink-*, gateron-red-ink-*, turquoise-*, holy-panda-*,
+            mx-black-v2-*
+  Per-file source URL, onset sample, gain and initial output hash:
+  upstream-import.json in this directory. Later normalized output: manifest.json.
+
+3a. How the measuring reference relates to this folder
+--------------------------------------------------------
+A public mobile keyboard package that uses the same switch-sound collections was used
+here as a measuring reference only: the loudness and duration targets were measured
+from its audio and then applied to our own re-fetched upstream recordings. No PCM
+from it is distributed as a source recording. The public upstream import records are
+retained here; that application package is not distributed.
+
+Brand names identify the source collection's labels. They do not imply endorsement
+of this project by any switch or keyboard maker.
+
+4. Deliberately absent
+----------------------
+Apple's iOS keyboard click pair, and the cursor and clipboard cues of the reference
+application above. No redistribution grant covers them, so none of their files,
+samples or timings are used here.
+
+5. Loudness and format
+----------------------
+All 136 files are 48 kHz mono PCM16. Every file sits between -28.17 and -24.00
+dBFS RMS, a 4.16 dB span, and no file peaks above -0.92 dBFS. Press and release
+share the same scale, so the release is audible without being a copy of the press.
+The final manifest hashes match the shipped normalized files. Earlier source
+receipts preserve their original hashes; those hashes describe an earlier
+processing stage and must not be compared directly with the final PCM files.

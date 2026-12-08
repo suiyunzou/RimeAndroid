@@ -1,0 +1,41 @@
+符号与表情数据许可声明
+======================
+
+本应用随包分发的下列数据派生自第三方公开资源，依其许可署名如下。
+
+一、符号面板数据（CC-BY-4.0）
+----------------------------
+涉及文件：
+  assets/symbols/symbol-catalog-android.min.json
+
+  项目：  万象输入方案 (rime-wanxiang)
+  仓库：  https://github.com/amzxyz/rime-wanxiang
+  修订：  3e0ab702725ffeec790bce5959fdd8319fe4bf64
+  文件：  wanxiang_symbols.yaml、lua/data/codex_sym.txt
+  许可：  Creative Commons Attribution 4.0 International (CC-BY-4.0)
+  许可文本：https://creativecommons.org/licenses/by/4.0/
+
+修改说明：原始 YAML 已转换为 JSON 结构，用于本应用的符号面板。
+          符号字符、分组与筛选结果未作改动。
+
+二、Emoji 名称与拼音联想数据（Unicode-3.0 与 CC-BY-4.0）
+------------------------------------------------------
+涉及文件：
+  assets/shared/emoji_pinyin.dict.yaml
+  （emoji_gate.lua 为本项目代码，GPL-3.0-or-later，不属于第三方数据。）
+  注：assets/emoji-reference.tsv 是本项目自有清单（GPL-3.0-or-later，见文件头），
+      不属于上述第三方数据。
+
+  来源：  Unicode Emoji 17.0；CLDR 48.2 中文注解（派生拼音别名）
+  派生：  公开 emoji 拼音索引（emoji-pinyin-alias-generator-v2，仓库外工具）
+  许可：  Unicode License v3（SPDX: Unicode-3.0）；索引附带的 CC-BY-4.0 说明
+  版权：  Copyright © 1991-2024 Unicode, Inc.
+  许可文本：https://www.unicode.org/license.txt
+
+修改说明：拼音索引已转换为 Rime 词典格式（编码 a-z；数字键与以 # 开头的
+          一条被排除，原因见本项目构建记录）。
+          表情字符与权重未作改动。
+
+三、未包含的内容
+----------------
+本应用不包含符号数据或表情数据的原始发布包，仅包含上述派生文件。

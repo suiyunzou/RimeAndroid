@@ -1,0 +1,506 @@
+# Rime schema
+# encoding: utf-8
+#
+# 万象全拼 · 笠语适配版
+#
+# 词库内容来自 amzxyz/rime-wanxiang，CC BY 4.0。
+# 基于公开的全拼方案资源，并包含本项目后续纠错、学习及符号适配。
+# 此处是默认源文件；设备上的 custom.yaml 与部署产物可覆盖这些设置。
+# 实际引擎版本以所运行 APK 的原生库为准，不由方案来源版本推定。
+# 普通全拼先走独立精确索引。简拼、尾补和局部纠错按需查询。
+
+schema:
+  dependencies:
+  - wanxiang_english
+  - wanxiang_mixedcode
+  - wanxiang_exact
+  - wanxiang_pinyin
+  name: 万象全拼
+  schema_id: wanxiang
+  version: 1.0
+switches:
+- name: ascii_mode
+  reset: 0
+- name: traditionalization
+  reset: 0
+- name: emoji
+  reset: 1
+- name: smart_correction
+  reset: 1
+  states: [邻键纠错关, 邻键纠错开]
+- name: correction_diagnostics
+  reset: 0
+  states: [纠错诊断关, 纠错诊断开]
+- name: strict_local_repair_probe
+  reset: 0
+  states: [局部修复诊断关, 局部修复诊断开]
+# Diagnostics-only. `liyu_correction_ranker` and `liyu_correction_context` are
+# compiled into librime_jni but appear in no engine/filters list, so toggling this
+# never reorders the menu. Its only live consumer is the evidence record built by
+# `liyu_correction_evidence` (correction_evidence_filter.cc:625), which the
+# CorrectionEvidenceDeviceTest compares with the option on and off.
+- name: experimental_candidate_ranker
+  reset: 1
+  states: [统计重排关, 统计重排开]
+# Reserved for S5: the touch pipeline will consume this.  Off, so the menu the
+# acceptance table measures does not move.
+- name: strict_repair_touch
+  reset: 0
+  states: [触摸证据关, 触摸证据开]
+# Diagnostics-only, same as experimental_candidate_ranker above: unmounted, so it
+# does not reshape the menu. `liyu_correction_context` also reads the companion
+# `experimental_correction_context_reset` option pushed by TrimeInputMethodService.
+- name: experimental_correction_context
+  reset: 1
+  states: [上下文重排关, 上下文重排开]
+# Character trigram re-ranking of whole-sentence candidates. Off by default: the
+# model file is optional, and the option is the A/B switch for the device runs.
+- name: char_grammar_rerank
+  reset: 0
+  states: [整句复核关, 整句复核开]
+# Remembers committed or pasted digit strings and offers them as completions
+# when their prefix is typed.  Off by default: it is a privacy-sensitive
+# feature and the host must opt in.
+- name: number_memory
+  reset: 0
+  states: [数字记忆关, 数字记忆开]
+engine:
+  filters:
+  - simplifier@emoji
+  - simplifier@traditionalize
+  - liyu_emoji_gate
+  - uniquifier
+  - liyu_char_grammar
+  - liyu_correction_evidence
+  processors:
+  - liyu_mixed_caps_processor
+  - ascii_composer
+  - liyu_pinyin_batch
+  - recognizer
+  - key_binder
+  # Must precede `speller`: speller rejects digits outright, and a rejection
+  # ends the processor chain, so a later position would never see the key.
+  - liyu_number_memory_processor
+  - speller
+  - punctuator
+  - selector
+  - navigator
+  - express_editor
+  segmentors:
+  - liyu_mixed_caps_segmentor
+  - ascii_segmentor
+  - matcher
+  - abc_segmentor
+  - punct_segmentor
+  - fallback_segmentor
+  translators:
+  - liyu_mixed_caps_translator
+  - liyu_number_memory
+  - punct_translator
+  - liyu_strict_local_repair
+  # One-wrong-key repair for long inputs.  The translator was compiled but never
+  # mounted, so LS-300's typo half had zero recall: the corrector behind
+  # `smart_corrector` is the only channel that can accept a near-miss key on a
+  # full sentence.  Its candidates are tagged `neighbor_correction`.
+  - liyu_neighbor_correction
+  # Partial-span channel kept behind the repair menu: it is the only translator
+  # that emits rows covering less than the whole input (single characters for the
+  # first syllable), which the repair translator drops by design when the input
+  # splits cleanly. Sentence/completion/user-dict are off so the extra rows stay
+  # dictionary words instead of guessed sentences.
+  - script_translator@extra_main
+  - table_translator@personal
+  - table_translator@learned_english
+  - table_translator@english
+  - table_translator@mixed
+  - table_translator@emoji_pinyin
+speller:
+  algebra:
+  - xform/Ⅰ//
+  - xform/^([a-z]+)$/$1④/
+  - xform/ā([a-z]*)$/a$1①/
+  - xform/á([a-z]*)$/a$1②/
+  - xform/ǎ([a-z]*)$/a$1③/
+  - xform/à([a-z]*)$/a$1④/
+  - xform/ō([a-z]*)$/o$1①/
+  - xform/ó([a-z]*)$/o$1②/
+  - xform/ǒ([a-z]*)$/o$1③/
+  - xform/ò([a-z]*)$/o$1④/
+  - xform/ē([a-z]*)$/e$1①/
+  - xform/é([a-z]*)$/e$1②/
+  - xform/ě([a-z]*)$/e$1③/
+  - xform/è([a-z]*)$/e$1④/
+  - xform/ī([a-z]*)$/i$1①/
+  - xform/í([a-z]*)$/i$1②/
+  - xform/ǐ([a-z]*)$/i$1③/
+  - xform/ì([a-z]*)$/i$1④/
+  - xform/ū([a-z]*)$/u$1①/
+  - xform/ú([a-z]*)$/u$1②/
+  - xform/ǔ([a-z]*)$/u$1③/
+  - xform/ù([a-z]*)$/u$1④/
+  - xform/ǖ([a-z]*)$/v$1①/
+  - xform/ǘ([a-z]*)$/v$1②/
+  - xform/ǚ([a-z]*)$/v$1③/
+  - xform/ǜ([a-z]*)$/v$1④/
+  - xform/ü/v/
+  - xform/ń([a-z]*)$/n$1②/
+  - xform/ň([a-z]*)$/n$1③/
+  - xform/ǹ([a-z]*)$/n$1④/
+  - xform/m̄([a-z]*)$/m$1①/
+  - xform/m̄([a-z]*)$/m$1①/
+  - xform/ḿ([a-z]*)$/m$1②/
+  - xform/m̀([a-z]*)$/m$1④/
+  - xlit/①②③④/7890
+  - derive/^ng(\d)$/eng$1/
+  - abbrev/^ng(\d)$/ng/
+  - erase/^ng(\d)$/
+  - xform/^n(\d)/en$1/
+  - xform/^m(\d)/me$1/
+  - abbrev/^([zcs]h).+$/$1/
+  - abbrev/^([zcs]h).+(\d)$/$1$2/
+  - derive/([nl])ve(\d)/$1ue$2/
+  - derive/^([jqxy])v(\d)$/$1u$2/
+  - derive/^([jqxy])u(\d)$/$1v$2/
+  - abbrev/^([qwrtypsdfghjklzxcbnm]).+$/$1/
+  - abbrev/^([qwrtypsdfghjklzxcbnm]).+(\d)$/$1$2/
+  - abbrev/^([aoe])([ioun])(\d)$/$1/
+  - abbrev/^([aoe])([ioun])(\d)$/$1$3/
+  - derive/(.+)(\d)/$1/
+  - derive/([zcs])h(a|e|i|u|ai|ei|an|en|ou|uo|ua|un|ui|uan|uai|uang|ang|eng|ong)$/h$1$2/
+  - derive/([zcs])h([aeiu])$/$1$2h/
+  - derive/^([wghk])ai$/$1ia/
+  - derive/([qjx])ia$/$1ai/
+  - derive/([wfghkz])ei$/$1ie/
+  - derive/([jqx])ie$/$1ei/
+  - derive/([rtypsdghklzcbnm])ao$/$1oa/
+  - derive/([ypfm])ou$/$1uo/
+  - derive/([wrtypsdfghklzcbnm])ang$/$1nag/
+  - derive/([wrtypsdfghklzcbnm])ang$/$1agn/
+  - derive/([wrtpsdfghklzcbnm])eng$/$1wng/
+  - derive/([wrtpsdfghklzcbnm])eng$/$1neg/
+  - derive/([wrtpsdfghklzcbnm])eng$/$1egn/
+  - derive/([qtypdjlxbnm])ing$/$1nig/
+  - derive/([qtypdjlxbnm])ing$/$1ign/
+  - derive/([rtysdghklzcn])ong$/$1nog/
+  - derive/([rtysdghklzcn])ong$/$1ogn/
+  - derive/([qtpdjlxbnm])iao$/$1ioa/
+  - derive/([qtpdjlxbnm])iao$/$1oia/
+  - derive/([rtsghkzc])ui$/$1iu/
+  - derive/([qjlxnm])iu$/$1ui/
+  - derive/([qjlxn])iang$/$1aing/
+  - derive/([qjlxn])iang$/$1inag/
+  - derive/([g|k|h|zh|sh])ua$/$1au/
+  - derive/([g|h|k|zh|ch|sh])uai$/$1aui/
+  - derive/([g|h|k|zh|ch|sh])uai$/$1uia/
+  - derive/([qrtysdghjklzxc])un$/$1nu/
+  - derive/([nlyjqx])ue$/$1eu/
+  - derive/([g|h|k|zh|ch|sh])uang$/$1aung/
+  - derive/([g|h|k|zh|ch|sh])uang$/$1uagn/
+  - derive/([g|h|k|zh|ch|sh])uang$/$1unag/
+  - derive/([g|h|k|zh|ch|sh])uang$/$1augn/
+  - derive/([jqx])iong$/$1inog/
+  - derive/([jqx])iong$/$1oing/
+  - derive/([jqx])iong$/$1iogn/
+  - derive/([jqx])iong$/$1oign/
+  - derive/ong$/on/
+  - derive/([tl])eng$/$1en/
+  # Fuzzy edges keep lower credibility in librime's graph.
+  - fuzz/^([zcs])h([aiueo][a-z]*)$/$1$2/
+  - fuzz/^([zcs])([aiueo][a-z]*)$/$1h$2/
+  - fuzz/([ei])ng$/$1n/
+  - fuzz/([ei])n$/$1ng/
+  - fuzz/^n([aouei])([a-z]*)$/l$1$2/
+  - fuzz/^l([aouei])([a-z]*)$/n$1$2/
+  - fuzz/uang$/ung/
+  - fuzz/iang$/ing/
+  alphabet: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ
+  delimiter: ' '''
+  initials: abcdefghijklmnopqrstuwxyzABCDEFGHIJKLMNOPQRSTUWXYZ
+translator:
+  dictionary: wanxiang
+  enable_completion: true
+  enable_correction: false
+  enable_sentence: true
+  enable_user_dict: true
+  contextual_suggestions: true
+  max_homophones: 7
+  max_homographs: 7
+  spelling_hints: 80
+  initial_quality: 1.2
+  preedit_format:
+  - xform/([nl])v/$1ü/
+# The literal graph anchors repairs. The canonical graph with abbreviations
+# is the only translator that looks up and learns Wanxiang user phrases.
+exact_main:
+  dictionary: wanxiang
+  prism: wanxiang_exact
+  enable_completion: false
+  enable_word_completion: false
+  enable_correction: false
+  enable_sentence: true
+  # The librime default is 1, which keeps the single best sentence. Sentences are
+  # only built when no full-span exact phrase exists (script_translator.cc:502), so
+  # this only widens inputs that must be segmented; a phrase input such as nihaoma
+  # is unaffected. pinyin_main inherits this through __include.
+  # Raised from 3 to 8 for the long-sentence correction work: the character
+  # re-ranker can only choose among the sentences the engine produced, and on the
+  # LS-300 long-sentence set a 3-sentence ceiling left half the targets out of the
+  # menu. max_sentences also scales the beam (max_sentences * 3).
+  max_sentences: 8
+  enable_user_dict: false
+  strict_spelling: true
+  contextual_suggestions: true
+  # Kept at 7 deliberately. This knob is consumed only by
+  # ScriptTranslation::EnrollEntries (script_translator.cc:695), which fills the word
+  # graph used to build sentences; a full-span phrase hit (nihaoma) is enumerated by
+  # Dictionary::Lookup in Evaluate and never passes through it. The whole ni-hao-ma
+  # bucket holds just three entries, so raising this changes nothing there.
+  max_homophones: 7
+  max_homographs: 7
+  spelling_hints: 80
+  always_show_comments: true
+  initial_quality: 1.2
+  preedit_format:
+  - xform/([nl])v/$1ü/
+pinyin_main:
+  __include: exact_main
+  prism: wanxiang_pinyin
+  user_dict: wanxiang
+  enable_user_dict: true
+  enable_completion: true
+  core_word_length: 0
+  strict_spelling: false
+# Extra dictionary-only translator mounted after the repair menu so a cleanly
+# split input still offers the partial-span rows (first-syllable characters)
+# that the repair translator filters out. No sentences, no completion and no
+# user dictionary: this channel only widens recall, it must not invent text.
+extra_main:
+  dictionary: wanxiang
+  prism: wanxiang_exact
+  enable_completion: false
+  enable_word_completion: false
+  enable_correction: false
+  enable_sentence: false
+  enable_user_dict: false
+  strict_spelling: true
+  contextual_suggestions: false
+  # Same value as exact_main, for the same reason: this channel emits no sentences,
+  # so the knob is inert here too and must not pretend to be tuned.
+  max_homophones: 7
+  max_homographs: 7
+  spelling_hints: 80
+  initial_quality: 0.9
+  preedit_format:
+  - xform/([nl])v/$1ü/
+compatibility_main:
+  dictionary: wanxiang
+  prism: wanxiang
+  enable_completion: true
+  enable_correction: false
+  enable_sentence: true
+  enable_user_dict: false
+  contextual_suggestions: true
+  max_homophones: 7
+  max_homographs: 7
+  spelling_hints: 100
+  always_show_comments: true
+  initial_quality: 1.2
+  preedit_format:
+  - xform/([nl])v/$1ü/
+completion_main:
+  dictionary: wanxiang
+  prism: wanxiang_exact
+  enable_completion: true
+  enable_correction: false
+  enable_sentence: true
+  enable_user_dict: false
+  contextual_suggestions: true
+  max_homophones: 7
+  max_homographs: 7
+  spelling_hints: 100
+  always_show_comments: true
+  initial_quality: 1.2
+  preedit_format:
+  - xform/([nl])v/$1ü/
+mixed_caps:
+  dictionary: wanxiang
+  prism: wanxiang
+  enable_sentence: true
+  enable_completion: true
+  enable_user_dict: false
+  contextual_suggestions: false
+  max_sentences: 4
+  max_homophones: 8
+personal:
+  db_class: stabledb
+  dictionary: ''
+  enable_completion: false
+  enable_sentence: false
+  initial_quality: 100
+  user_dict: wanxiang_personal
+english:
+  comment_format:
+  - xform/.*//
+  dictionary: wanxiang_english
+  enable_completion: true
+  enable_sentence: false
+  enable_user_dict: true
+  initial_quality: 0.5
+  user_dict: wanxiang_english
+learned_english:
+  comment_format:
+  - xform/.*//
+  db_class: userdb
+  dictionary: ''
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: true
+  # Must stay at or below the Chinese channels' 1.2. At 2.0 this was the only
+  # English channel that outranked Chinese, so a learned English word could sit
+  # above a correct Chinese phrase. The plain `english` channel is 0.5.
+  initial_quality: 1.0
+  user_dict: wanxiang_english
+mixed:
+  comment_format:
+  - xform/.*//
+  dictionary: wanxiang_mixedcode
+  enable_completion: true
+  enable_sentence: false
+  enable_user_dict: true
+  initial_quality: 0.5
+emoji_pinyin:
+  comment_format:
+  - xform/.*//
+  dictionary: emoji_pinyin
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: false
+  initial_quality: 0.5
+emoji:
+  inherit_comment: false
+  opencc_config: emoji.json
+  option_name: emoji
+traditionalize:
+  excluded_types:
+  - punct
+  opencc_config: s2t.json
+  option_name: traditionalization
+  tips: none
+# Preset only: this block is never mounted as an engine translator. It is the
+# config `liyu_neighbor_correction` hands to CompatibilityMatcher when it builds
+# its `script_translator` sub-translator, so every knob here is the near-miss key
+# repair channel's own budget.
+smart_corrector:
+  dictionary: wanxiang
+  prism: wanxiang
+  user_dict: wanxiang
+  enable_user_dict: true
+  enable_completion: false
+  enable_sentence: true
+  enable_correction: true
+  # librime defaults this to 1 (translator_commons.h:179). With one N-best the
+  # poet returns only its single best parse, and for a typo that still spells
+  # valid syllables that parse is the no-correction one, so the corrected
+  # sentence never reaches the menu. max_sentences also scales the beam
+  # (max_sentences * 3). Measured on LS-300's reachable typo subset: 1 -> 4
+  # moved recall from 34/153 to 44/153; 8 and 32 added nothing (45 and 46),
+  # because the surviving spread is decided by the word graph, not by how many
+  # slots are requested. 4 is the cheapest setting that keeps the whole gain.
+  max_sentences: 4
+  # librime defaults this to 1. The repair channel is the only place where a wide
+  # homophone net is worth paying for: it gives the character-trigram beam the
+  # characters it needs to propose a corrected sentence (12 took the reachable
+  # typo recall 44 -> 68 of 153). The cost used to be top-1, because a repaired
+  # sentence could climb into row 1; `liyu_char_grammar` now keeps row 1 with the
+  # exact channel and only lets a repair sentence take row 2, so the cost is
+  # contained. `candidate_key_repair` (0 as shipped) is what switches this whole
+  # block on or off, so the value is inert until that switch flips.
+  max_homophones: 12
+  # Opt into the character-trigram beam (`liyu_beam_char_grammar`). The lookup
+  # is scoped to this preset by cmake/LiyuPoetGrammar.cmake, so the normal
+  # exact/phrase translators keep librime-octagram's verdict untouched.
+  # The composite is load-bearing, not a leftover: on one build, changing only
+  # `grammar/delta_weight` (0.0 vs 0.9) moved 2084 of 2200 menus and 394 of the
+  # 1100 measured first rows. The character model therefore has to score inside
+  # `Poet`'s sentence search, where a wrong-but-fluent reading can still be
+  # replaced; a post-filter cannot repair a reading that never reached the beam.
+  grammar:
+    component: liyu_beam_char_grammar
+  initial_quality: 1.1
+  spelling_hints: 100
+  always_show_comments: true
+  preedit_format:
+  - xform/([nl])v/$1ü/
+sentence_model:
+  dictionary: wanxiang
+  prism: wanxiang
+  user_dict: wanxiang
+  enable_user_dict: true
+  enable_completion: false
+  enable_sentence: true
+  # Explicit spelling variants are generated by clean_sentence_model. Do not
+  # expand every variant through the native corrector a second time.
+  enable_correction: false
+  spelling_hints: 100
+  always_show_comments: true
+  max_sentences: 4
+  max_homophones: 7
+  max_homographs: 7
+  contextual_suggestions: true
+  initial_quality: 1.1
+grammar:
+  language: wanxiang-lts-zh-hans
+  collocation_max_length: 6
+  collocation_min_length: 3
+  collocation_penalty: -14
+  non_collocation_penalty: -6
+  weak_collocation_penalty: -100
+  rear_penalty: -20
+  # Weight of the character-trigram increment added to octagram's verdict when a
+  # preset selects `liyu_beam_char_grammar`; 0 keeps the composite inert (it
+  # returns octagram's score verbatim and never loads the model).
+  #
+  # Shipped value. Until this round 0.9 existed only as a `wanxiang.custom.yaml`
+  # patch on the measuring device, so every accepted number described a
+  # configuration no user could get: the factory build measured 716/1100 on I1
+  # and -12pp on I4 with the same code. The value below is the calibrated
+  # operating point — 0.9 *together with* `smart_corrector/max_homophones: 12`
+  # and `max_sentences: 4`, which the preset already carries — measured against
+  # the accepted baseline, and it is what ships from now on. Acceptance must run
+  # without any device-side custom.yaml patch (accept.ps1 refuses one that
+  # overrides a factory value), otherwise the ruler measures the patch again.
+  delta_weight: 0.9
+# Character-level re-ranker (liyu_char_grammar). `model` is resolved through a
+# `char_grammar` resource (.cpg): the user data directory first, the shared data
+# directory as fallback. A missing model leaves the menu exactly as shipped.
+#
+# Policy. Row 1 belongs to the exact channel: among that channel's full-span
+# pure-Han candidates of six or more characters, the one with the best mean
+# character log-probability takes the front (a short exact word is never
+# replaced by a longer guess). Separately, one sentence from the near-miss repair
+# channel may be inserted at row 2, and only when its mean character
+# log-probability beats the best whole-input exact sentence by `repair_margin`
+# nats per character. Everything else keeps its arrival order. A negative
+# `repair_margin` disables the row-2 slot.
+char_grammar:
+  model: char-grammar
+  repair_margin: 0.5
+punctuator:
+  import_preset: symbols
+key_binder:
+  bindings:
+  - accept: minus
+    send: Page_Up
+    when: has_menu
+  - accept: equal
+    send: Page_Down
+    when: has_menu
+  import_preset: default
+menu:
+  page_size: 9
+recognizer:
+  patterns:
+    abc: ^(?!(?:v(?:\-\-\-|\-A|\-D|\-E|\-I|\-K|\-L|\-O|\-U|\-a|\-d|\-e|\-i|\-l|\-o|\-u|0|03|1|10|110|12|13|14|15|16|17|18|19|2|23|25|3|34|35|38|4|45|5|56|58|6|7|78|8|88|9|A|A\-|AA|AE|AT|Alpha|B|Beta|C|CC|CE|CO|Chi|Cr|D|D\-|DH|Delta|Digamma|E|E\-|EE|Epsilon|Eta|F|Fi|Fl|Fr|G|GT|GU|Gamma|H|HV|I|I\-|IJ|Ij|Iota|J|K|K\-|Kappa|L|L\-|LL|LT|LV|Lambda|M|N|NG|NJ|NN|NO|Nj|No|O|O\-|OA|OC|OE|OI|OR|OS|OU|OX|Omega|Omicron|P|PP|Phi|Psi|Pt|Q|QQ|R|RO|RR|Rho|Rs|Rx|S|SM|SO|SS|Sha|Sigma|T|T\-|TH|TM|Tau|Theta|U|U\-|UA|UE|UG|UI|UO|UU|Ua|Ue|Ug|Ui|Uo|Upsilon|Uu|V|VL|W|X|XO|Y|Z|ZH|ZZ|Zeta|a|a\-|aa|acute|ae|afghani|aj|aleph|alpha|amp|and|angle|angstrom|angzarr|approx|asymp|b|bA|bE|bG|bI|bO|bU|ba|backslash|baht|ballot|bd|bdvy|bdz|bdzy|be|because|beta|beth|bg|bgm|bh|bi|bitcoin|bo|bot|breve|bu|bullet|c|cA|cC|cD|cE|cG|cH|cI|cK|cL|cN|cO|cR|cS|cT|cU|cZ|ca|caret|caron|cc|cd|ce|cedi|cent|cg|ch|checkmark|chi|ci|cj|ck|cl|cn|co|colon|comma|complement|compose|convolve|copyright|cr|crossmark|cs|ct|cu|currency|cz|d|d\-|dagger|daleth|db|dd|degree|delta|dh|di|diaer|diameter|digamma|div|divides|dn|dollar|dong|dorome|dram|dv|dw|dy|dz|e|e\-|earth|ee|ell|emptyset|epsilon|equiv|eta|euro|excl|exists|ey|eyd|f|fS|ff|ffi|ffl|fh|fi|fj|fk|fl|flat|floral|fn|forall|forces|frown|fs|g|gU|gamma|gimel|gradient|grave|gt|guarani|gv|gz|h|hash|hat|hb|hj|hryvnia|hv|hw|hwh|hwq|hx|hxac|hxag|hxal|hxam|hxar|hxas|hxat|hxau|hxb|hxba|hxbe|hxbh|hxbi|hxbk|hxbr|hxc|hxca|hxcd|hxce|hxcf|hxcl|hxcm|hxcn|hxco|hxcr|hxcs|hxcu|hxdb|hxds|hxdy|hxer|hxes|hxeu|hxf|hxfe|hxfl|hxfm|hxfr|hxga|hxgd|hxge|hxh|hxhe|hxhf|hxhg|hxho|hxhs|hxi|hxin|hxir|hxk|hxkr|hxla|hxli|hxlr|hxlu|hxlv|hxmc|hxmd|hxmg|hxmn|hxmo|hxmt|hxn|hxna|hxnb|hxnd|hxne|hxnh|hxni|hxno|hxnp|hxo|hxog|hxos|hxp|hxpa|hxpb|hxpd|hxpm|hxpo|hxpr|hxpt|hxpu|hxra|hxrb|hxre|hxrf|hxrg|hxrh|hxrn|hxru|hxs|hxsb|hxsc|hxse|hxsg|hxsi|hxsm|hxsn|hxsr|hxta|hxtb|hxtc|hxte|hxth|hxti|hxtl|hxtm|hxts|hxu|hxv|hxw|hxxe|hxy|hxyb|hxzn|hxzr|hyph|hzh|hzq|i|i\-|ih|ij|image|infinity|integral|inter|interleave|interrobang|iota|iro|j|ja|jba|jbe|jbi|jbo|jbu|jbya|jbyo|jbyu|jcha|jchan|jchi|jcho|jchu|jcya|jcyo|jcyu|jda|jde|jdi|jdo|jdou|jdu|jdya|jdyo|jdyu|je|jfu|jg|jga|jge|jgi|jgo|jgu|jgya|jgyo|jgyu|jh|jha|jhe|jhi|jho|jhu|jhya|jhyo|jhyu|ji|jihe|jii|jja|jji|jjo|jju|jka|jke|jki|jko|jku|jkun|jkya|jkyo|jkyu|jla|jle|jli|jlo|jltsu|jltu|jlu|jlwa|jlya|jlyo|jlyu|jm|jma|jmbj|jme|jmi|jmo|jmq|jmu|jmya|jmyo|jmyu|jn|jna|jne|jni|jnn|jno|jnoma|jnu|jnya|jnyo|jnyu|jo|jonaji|jpa|jpe|jpi|jpo|jpu|jpya|jpyo|jpyu|jq|jra|jre|jri|jro|jru|jrya|jryo|jryu|jsa|jsama|jsan|jse|jsha|jshi|jsho|jshu|jsi|jso|jsu|jsya|jsyo|jsyu|jt|jta|jte|jti|jto|jtsu|jtu|jtya|jtyo|jtyu|ju|jupiter|jv|jva|jve|jvi|jvo|jvu|jwa|jwe|jwi|jwo|jxa|jxe|jxi|jxo|jxtsu|jxtu|jxu|jxwa|jxya|jxyo|jxyu|jya|jyo|jyu|jz|jza|jze|jzi|jzo|jzu|jzya|jzyo|jzyu|k|kappa|kip|kk|kx|l|l\-|lambda|laplace|lari|lat|lira|lj|ll|lm|lmd|ls|lssg|lssgm|lt|lv|lx|lz|m|macron|maltese|manat|mapsfrom|mapsto|mars|mercury|minus|miny|mj|models|mu|multimap|n|nabla|naira|natural|neptune|ng|nj|not|nothing|num|numero|o|o\-|oA|oU|oa|oc|oe|oi|omega|omicron|oo|or|original|os|ou|ow|ox|oy|p|parallel|partial|pataca|pee|percent|permille|permyriad|perp|peso|phi|pilcrow|pjm|pk|planck|plus|pound|pp|prec|prime|product|prop|psi|py|pyd|q|qed|qp|quest|r|ratio|refmark|rf|rho|riel|ruble|s|saturn|sb|sch|scsz|scz|sd|section|semi|sha|sharp|shekel|shuxuezimu|sigma|sj|slash|sm|smash|smile|smt|so|spacebar|ss|subset|succ|sum|sun|supset|sx|sxc|sxd|sxg|sxgc|sxh|sxhc|sxs|sxw|sxwc|sxwx|sxwz|sxx|sxz|sy|sz|szd|szh|szm|szq|t|t\-|taka|taman|tau|tc|tenge|tg|th|therefore|theta|times|tiny|tm|togrog|top|trademark|ts|tsfh|tt|tufh|txj|u|u\-|uA|uE|uG|uI|uO|uU|ua|ub|ud|ue|ug|ui|uj|underscore|union|uo|upsilon|uranus|uu|ux|uxc|uxd|uxg|uxgc|uxh|uxhc|uxs|uxw|uxwc|uxwx|uxwz|uxx|uxz|uzd|uzh|uzq|v|vA|vC|vD|vE|vG|vH|vI|vK|vN|vO|vR|vS|vT|vU|vZ|va|vai|van|vang|vao|vb|vc|vch|vd|ve|veh|vei|ven|veng|venus|ver|vf|vg|vgn|vh|vi|via|viai|vian|viang|viao|vie|vien|vieng|vin|ving|vio|viong|viou|viu|vj|vk|vl|vm|vn|vng|vo|vong|vou|vp|vq|vr|vs|vsh|vt|vu|vua|vuai|vuan|vuang|vue|vuei|vuen|vueng|vui|vun|vuo|vv|vvan|vve|vveng|vvn|vw|vx|vy|vyu|vz|vzh|w|weijifen|without|wjx|won|wreath|ww|x|xb|xh|xl|xlc|xld|xlwc|xlwz|xlx|xlz|xo|xor|xq|xx|xy|xzg|xzm|y|yb|yd|yen|yf|yr|yuan|yunsuan|yw|yy|z|zero|zeta|zh|zmh|zmq|zy|help|list|sym[.?][A-Za-z0-9.]*|sym[A-Za-z0-9]*|find[A-Za-z0-9]*)|/[A-Za-z0-9?./_-]*)$)[vV][A-Za-z0-9\']*$
+    email: ^[A-Za-z][-_.0-9A-Za-z]*@.*$
+    punct: ^(?:v(?:\-\-\-|\-A|\-D|\-E|\-I|\-K|\-L|\-O|\-U|\-a|\-d|\-e|\-i|\-l|\-o|\-u|0|03|1|10|110|12|13|14|15|16|17|18|19|2|23|25|3|34|35|38|4|45|5|56|58|6|7|78|8|88|9|A|A\-|AA|AE|AT|Alpha|B|Beta|C|CC|CE|CO|Chi|Cr|D|D\-|DH|Delta|Digamma|E|E\-|EE|Epsilon|Eta|F|Fi|Fl|Fr|G|GT|GU|Gamma|H|HV|I|I\-|IJ|Ij|Iota|J|K|K\-|Kappa|L|L\-|LL|LT|LV|Lambda|M|N|NG|NJ|NN|NO|Nj|No|O|O\-|OA|OC|OE|OI|OR|OS|OU|OX|Omega|Omicron|P|PP|Phi|Psi|Pt|Q|QQ|R|RO|RR|Rho|Rs|Rx|S|SM|SO|SS|Sha|Sigma|T|T\-|TH|TM|Tau|Theta|U|U\-|UA|UE|UG|UI|UO|UU|Ua|Ue|Ug|Ui|Uo|Upsilon|Uu|V|VL|W|X|XO|Y|Z|ZH|ZZ|Zeta|a|a\-|aa|acute|ae|afghani|aj|aleph|alpha|amp|and|angle|angstrom|angzarr|approx|asymp|b|bA|bE|bG|bI|bO|bU|ba|backslash|baht|ballot|bd|bdvy|bdz|bdzy|be|because|beta|beth|bg|bgm|bh|bi|bitcoin|bo|bot|breve|bu|bullet|c|cA|cC|cD|cE|cG|cH|cI|cK|cL|cN|cO|cR|cS|cT|cU|cZ|ca|caret|caron|cc|cd|ce|cedi|cent|cg|ch|checkmark|chi|ci|cj|ck|cl|cn|co|colon|comma|complement|compose|convolve|copyright|cr|crossmark|cs|ct|cu|currency|cz|d|d\-|dagger|daleth|db|dd|degree|delta|dh|di|diaer|diameter|digamma|div|divides|dn|dollar|dong|dorome|dram|dv|dw|dy|dz|e|e\-|earth|ee|ell|emptyset|epsilon|equiv|eta|euro|excl|exists|ey|eyd|f|fS|ff|ffi|ffl|fh|fi|fj|fk|fl|flat|floral|fn|forall|forces|frown|fs|g|gU|gamma|gimel|gradient|grave|gt|guarani|gv|gz|h|hash|hat|hb|hj|hryvnia|hv|hw|hwh|hwq|hx|hxac|hxag|hxal|hxam|hxar|hxas|hxat|hxau|hxb|hxba|hxbe|hxbh|hxbi|hxbk|hxbr|hxc|hxca|hxcd|hxce|hxcf|hxcl|hxcm|hxcn|hxco|hxcr|hxcs|hxcu|hxdb|hxds|hxdy|hxer|hxes|hxeu|hxf|hxfe|hxfl|hxfm|hxfr|hxga|hxgd|hxge|hxh|hxhe|hxhf|hxhg|hxho|hxhs|hxi|hxin|hxir|hxk|hxkr|hxla|hxli|hxlr|hxlu|hxlv|hxmc|hxmd|hxmg|hxmn|hxmo|hxmt|hxn|hxna|hxnb|hxnd|hxne|hxnh|hxni|hxno|hxnp|hxo|hxog|hxos|hxp|hxpa|hxpb|hxpd|hxpm|hxpo|hxpr|hxpt|hxpu|hxra|hxrb|hxre|hxrf|hxrg|hxrh|hxrn|hxru|hxs|hxsb|hxsc|hxse|hxsg|hxsi|hxsm|hxsn|hxsr|hxta|hxtb|hxtc|hxte|hxth|hxti|hxtl|hxtm|hxts|hxu|hxv|hxw|hxxe|hxy|hxyb|hxzn|hxzr|hyph|hzh|hzq|i|i\-|ih|ij|image|infinity|integral|inter|interleave|interrobang|iota|iro|j|ja|jba|jbe|jbi|jbo|jbu|jbya|jbyo|jbyu|jcha|jchan|jchi|jcho|jchu|jcya|jcyo|jcyu|jda|jde|jdi|jdo|jdou|jdu|jdya|jdyo|jdyu|je|jfu|jg|jga|jge|jgi|jgo|jgu|jgya|jgyo|jgyu|jh|jha|jhe|jhi|jho|jhu|jhya|jhyo|jhyu|ji|jihe|jii|jja|jji|jjo|jju|jka|jke|jki|jko|jku|jkun|jkya|jkyo|jkyu|jla|jle|jli|jlo|jltsu|jltu|jlu|jlwa|jlya|jlyo|jlyu|jm|jma|jmbj|jme|jmi|jmo|jmq|jmu|jmya|jmyo|jmyu|jn|jna|jne|jni|jnn|jno|jnoma|jnu|jnya|jnyo|jnyu|jo|jonaji|jpa|jpe|jpi|jpo|jpu|jpya|jpyo|jpyu|jq|jra|jre|jri|jro|jru|jrya|jryo|jryu|jsa|jsama|jsan|jse|jsha|jshi|jsho|jshu|jsi|jso|jsu|jsya|jsyo|jsyu|jt|jta|jte|jti|jto|jtsu|jtu|jtya|jtyo|jtyu|ju|jupiter|jv|jva|jve|jvi|jvo|jvu|jwa|jwe|jwi|jwo|jxa|jxe|jxi|jxo|jxtsu|jxtu|jxu|jxwa|jxya|jxyo|jxyu|jya|jyo|jyu|jz|jza|jze|jzi|jzo|jzu|jzya|jzyo|jzyu|k|kappa|kip|kk|kx|l|l\-|lambda|laplace|lari|lat|lira|lj|ll|lm|lmd|ls|lssg|lssgm|lt|lv|lx|lz|m|macron|maltese|manat|mapsfrom|mapsto|mars|mercury|minus|miny|mj|models|mu|multimap|n|nabla|naira|natural|neptune|ng|nj|not|nothing|num|numero|o|o\-|oA|oU|oa|oc|oe|oi|omega|omicron|oo|or|original|os|ou|ow|ox|oy|p|parallel|partial|pataca|pee|percent|permille|permyriad|perp|peso|phi|pilcrow|pjm|pk|planck|plus|pound|pp|prec|prime|product|prop|psi|py|pyd|q|qed|qp|quest|r|ratio|refmark|rf|rho|riel|ruble|s|saturn|sb|sch|scsz|scz|sd|section|semi|sha|sharp|shekel|shuxuezimu|sigma|sj|slash|sm|smash|smile|smt|so|spacebar|ss|subset|succ|sum|sun|supset|sx|sxc|sxd|sxg|sxgc|sxh|sxhc|sxs|sxw|sxwc|sxwx|sxwz|sxx|sxz|sy|sz|szd|szh|szm|szq|t|t\-|taka|taman|tau|tc|tenge|tg|th|therefore|theta|times|tiny|tm|togrog|top|trademark|ts|tsfh|tt|tufh|txj|u|u\-|uA|uE|uG|uI|uO|uU|ua|ub|ud|ue|ug|ui|uj|underscore|union|uo|upsilon|uranus|uu|ux|uxc|uxd|uxg|uxgc|uxh|uxhc|uxs|uxw|uxwc|uxwx|uxwz|uxx|uxz|uzd|uzh|uzq|v|vA|vC|vD|vE|vG|vH|vI|vK|vN|vO|vR|vS|vT|vU|vZ|va|vai|van|vang|vao|vb|vc|vch|vd|ve|veh|vei|ven|veng|venus|ver|vf|vg|vgn|vh|vi|via|viai|vian|viang|viao|vie|vien|vieng|vin|ving|vio|viong|viou|viu|vj|vk|vl|vm|vn|vng|vo|vong|vou|vp|vq|vr|vs|vsh|vt|vu|vua|vuai|vuan|vuang|vue|vuei|vuen|vueng|vui|vun|vuo|vv|vvan|vve|vveng|vvn|vw|vx|vy|vyu|vz|vzh|w|weijifen|without|wjx|won|wreath|ww|x|xb|xh|xl|xlc|xld|xlwc|xlwz|xlx|xlz|xo|xor|xq|xx|xy|xzg|xzm|y|yb|yd|yen|yf|yr|yuan|yunsuan|yw|yy|z|zero|zeta|zh|zmh|zmq|zy|help|list|sym[.?][A-Za-z0-9.]*|sym[A-Za-z0-9]*|find[A-Za-z0-9]*)|/[A-Za-z0-9?./_-]*)$
+    url: ^(https?:|www[.]).*$

@@ -1,0 +1,120 @@
+{
+  "upstream": "https://github.com/osfans/trime",
+  "commit": "b5cad1a49095a3652e9188982de400ca3a653f37",
+  "note": "Pinned native source commits for app/src/main/jni. Restore them with scripts/fetch-native-sources.ps1, which reads this file. Boost is not listed: app/src/main/jni/cmake/Boost.cmake downloads boost-1.92.0-cmake.tar.xz with a fixed SHA-256 on first configure. The built libraries are committed under app/prebuilt and described by app/prebuilt/build-receipt.json.",
+  "submodules": [
+    {
+      "path": "app/src/main/jni/librime",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "56737cd29a4d393a104a2098ece3697aa2810465",
+      "url": "https://github.com/rime/librime"
+    },
+    {
+      "path": "app/src/main/jni/librime/deps/glog",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "7b134a5c82c0c0b5698bb6bf7a835b230c5638e4",
+      "url": "https://github.com/google/glog"
+    },
+    {
+      "path": "app/src/main/jni/librime/deps/leveldb",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "bb74ef739973a70ca9f0d90788a1da89b788c0ad",
+      "url": "https://github.com/google/leveldb"
+    },
+    {
+      "path": "app/src/main/jni/librime/deps/yaml-cpp",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "56e3bb550c91fd7005566f19c079cb7a503223cf",
+      "url": "https://github.com/jbeder/yaml-cpp"
+    },
+    {
+      "path": "app/src/main/jni/librime/deps/googletest",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "063de7e9578f82b369302001269680b4b1553359",
+      "url": "https://github.com/google/googletest"
+    },
+    {
+      "path": "app/src/main/jni/librime/deps/marisa-trie",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "3e87d53b78e15f2f43783d5e376561a8c9722051",
+      "url": "https://github.com/s-yata/marisa-trie"
+    },
+    {
+      "path": "app/src/main/jni/librime/deps/opencc",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "025f371dc76b598d77384fbdab90c937471844d8",
+      "url": "https://github.com/BYVoid/OpenCC"
+    },
+    {
+      "path": "app/src/main/jni/librime-lua",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "6da5d6cedb853380ed1b5b9b6979cb1a9c028353",
+      "url": "https://github.com/hchunhui/librime-lua"
+    },
+    {
+      "path": "app/src/main/jni/librime-lua-deps",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "9e5bb71db1544913f8005dadc3df8439c00d08b7",
+      "url": "https://github.com/hchunhui/librime-lua"
+    },
+    {
+      "path": "app/src/main/jni/librime-lua-deps",
+      "origin": "thirdparty submodule of librime-lua, stored in a separate fetch only because the nested checkout is not run here",
+      "note": "librime-lua-deps is upstream's lua source carrier: lua5.3, lua5.4 and lua5.5 live directly under it. Use the commit recorded for librime-lua.",
+      "revisionOf": "app/src/main/jni/librime-lua"
+    },    {
+      "path": "app/src/main/jni/librime-octagram",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "bd12863f45fbbd5c7db06d5ec8be8987b10253bf",
+      "url": "https://github.com/lotem/librime-octagram"
+    },
+    {
+      "path": "app/src/main/jni/librime-predict",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "67c2881914a0242fc14ec7d6877782771b75800c",
+      "url": "https://github.com/rime/librime-predict"
+    },
+    {
+      "path": "app/src/main/jni/snappy",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "9c28114a38866f6deeaa826db918293bc28ae410",
+      "url": "https://github.com/google/snappy"
+    },
+    {
+      "path": "app/data/rime/essay",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "0766c929ec3e578c2c80861e988decd3703a1c3d"
+    },
+    {
+      "path": "app/data/rime/luna-pinyin",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "46acf03142c12b5aeed7002675046bf7255eed35"
+    },
+    {
+      "path": "app/data/rime/prelude",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "3803f09458072e03b9ed396692ce7e1d35c88c95"
+    },
+    {
+      "path": "app/data/rime/stroke",
+      "mode": "160000",
+      "type": "commit",
+      "sha": "7c9874c6b2e0b94947653e9a7de6f99623ff27e4"
+    }
+  ]
+}

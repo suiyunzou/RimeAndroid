@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.ttf binary
+*.wav binary
+*.so binary
+*.jar binary
+# Keep the bytes used in resource and upstream import receipts.
+app/src/main/assets/** -text
+app/prebuilt/** -text
+app/src/main/assets/schema_catalog/catalog.json whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+app/src/main/assets/schema_catalog_licenses/cangjie.txt whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

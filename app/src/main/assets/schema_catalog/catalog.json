@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "verified": "2026-11-16",
+  "schemes": [
+    {
+      "id": "lisy_catalog_cangjie",
+      "name": "仓颉五代·基础",
+      "version": "1.0 · 适配 2",
+      "source": "Rime / 仓颉之友",
+      "sourceUrl": "https://github.com/rime/rime-cangjie/tree/fcb3d7dd94ac1304663d575727d24d8107f6b082",
+      "license": "GPL 码表 / LGPL-3.0 仓库 / 通用词频 LGPL-3.0",
+      "licenseAsset": "schema_catalog_licenses/cangjie.txt",
+      "description": "采用 Rime 官方仓颉五代基础单字码表。提供单字输入，不包含扩展区、快趣词组或拼音反查。此为笠语基础适配，不是任何商业输入法的下载包。 排序使用应用随附的 Rime 通用词频；保留原码表的读音权重比例。",
+      "kind": "cangjie",
+      "entries": 23936,
+      "example": "a → 日",
+      "files": [
+        {
+          "name": "cangjie5.base.dict.yaml",
+          "url": "https://raw.githubusercontent.com/rime/rime-cangjie/fcb3d7dd94ac1304663d575727d24d8107f6b082/cangjie5.base.dict.yaml",
+          "bytes": 219115,
+          "sha256": "0b7a801720bbf04cea06c55577c159e2e67b9bbb763bf00026a8520497772799"
+        }
+      ]
+    },
+    {
+      "id": "lisy_catalog_cantonese",
+      "name": "粤语拼音·基础",
+      "version": "2026.08.10 · 适配 2",
+      "source": "CanCLID / Rime Cantonese",
+      "sourceUrl": "https://github.com/rime/rime-cantonese/tree/259f0e48bba840c3a2e0d117539e96937f3d89bc",
+      "license": "CC-BY-4.0 / 通用词频 LGPL-3.0",
+      "licenseAsset": "schema_catalog_licenses/cantonese.txt",
+      "description": "采用官方粤拼字符与词语码表，支持省略声调；声调可用 v/x/q/vv/xx/qq 输入。不包含地名表、反查或 Emoji 功能。此为笠语基础适配，不是完整上游方案。 排序使用应用随附的 Rime 通用词频；保留原码表的读音权重比例。",
+      "kind": "cantonese",
+      "entries": 137439,
+      "example": "nei → 你",
+      "files": [
+        {
+          "name": "jyut6ping3.chars.dict.yaml",
+          "url": "https://raw.githubusercontent.com/rime/rime-cantonese/259f0e48bba840c3a2e0d117539e96937f3d89bc/jyut6ping3.chars.dict.yaml",
+          "bytes": 345329,
+          "sha256": "9b053a594c80eae76545bcdd83239884a49b1ba48b89ca0ab9e8daac79f33013"
+        },
+        {
+          "name": "jyut6ping3.words.dict.yaml",
+          "url": "https://raw.githubusercontent.com/rime/rime-cantonese/259f0e48bba840c3a2e0d117539e96937f3d89bc/jyut6ping3.words.dict.yaml",
+          "bytes": 2630257,
+          "sha256": "54d174ad2bb997e4a678b7b076b84e4dc5914481b32467cdea3b43e88b7d5474"
+        }
+      ]
+    },
+    {
+      "id": "lisy_catalog_yi",
+      "name": "彝文音节·基础",
+      "version": "Unicode 16.0.0 · 适配 1",
+      "source": "Unicode 字符数据库",
+      "sourceUrl": "https://www.unicode.org/versions/Unicode16.0.0/",
+      "license": "Unicode License V3",
+      "licenseAsset": "schema_catalog_licenses/unicode.txt",
+      "description": "按 Unicode 的 YI SYLLABLE 名称输入 1,165 个彝文单音节字符。编码取名称的拉丁字母后缀；没有词组、联想或第三方商业彝文词库。",
+      "kind": "yi",
+      "entries": 1165,
+      "example": "it → ꀀ；yyr → ꒌ",
+      "files": [
+        {
+          "name": "UnicodeData.txt",
+          "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt",
+          "bytes": 2175362,
+          "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f"
+        }
+      ]
+    }
+  ]
+}

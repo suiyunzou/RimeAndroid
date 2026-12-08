@@ -1,0 +1,22 @@
+Wanxiang LTS · top-10M derivative · 2026-11-13
+Original creators: amzxyz and Wanxiang / RIME-LMDG contributors
+Source: https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS
+License: CC BY 4.0; https://creativecommons.org/licenses/by/4.0/
+Modified locally; not an official upstream release.
+
+Original: 418080812 bytes; SHA256 769854c83f6c914a05a1e1abb67c31c00f1ae622a41878e05957bcdee3dbda9a
+Derivative: 70885420 bytes; SHA256 2b728a5084016f7945ef229e4b1e5dbb7d99f9c4fcbcd5eff84ff2b9850512de
+
+Strategy: pure score threshold keeping the top 10,000,000 keys.
+Keeps every source key with score > 198268 (9,999,995 keys), then a deterministic
+FNV-1a sample of the score==198268 tie layer (161 keys) keeps 5 more to reach
+exactly 10,000,000 keys. Original stored integer scores preserved; no weight
+recalibration, no length layering, no sample-specific allowlist.
+
+Tool: local one-off pruning utility (boundary + build + verify; not distributed).
+Verified: 10,000,000 persisted keys, all exact-match the source value.
+
+Format: the standard Rime::Grammar/1.0 Darts double-array that this engine loads.
+
+This is a local statistical language model derived from the public Wanxiang LTS
+release above; it is not a redistribution of any commercial model.

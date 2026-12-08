@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "mingren",
+      "title": "万象 · 名人",
+      "version": 2,
+      "url": "https://raw.githubusercontent.com/suiyunzou/RimeAndroid/main/packs/files/mingren.tsv",
+      "bytes": 667234,
+      "sha256": "cb87bdf121bbafafcb0f765032c18536938ddce8cb2e44083bc80c569aa3fc17",
+      "minAppVersion": 1
+    },
+    {
+      "id": "yiren",
+      "title": "万象 · 艺人",
+      "version": 2,
+      "url": "https://raw.githubusercontent.com/suiyunzou/RimeAndroid/main/packs/files/yiren.tsv",
+      "bytes": 423841,
+      "sha256": "f50d0da9b864725fb49e6b42a46254f4ba3a3793b752571ccb6d3f815c67201a",
+      "minAppVersion": 1
+    },
+    {
+      "id": "duoyin",
+      "title": "万象 · 多音字",
+      "version": 2,
+      "url": "https://raw.githubusercontent.com/suiyunzou/RimeAndroid/main/packs/files/duoyin.tsv",
+      "bytes": 137440,
+      "sha256": "cac79eb6e04a1eecb0408b3b42dc93ac8aa180c7525db47a68910ecb9060cbfe",
+      "minAppVersion": 1
+    }
+  ]
+}

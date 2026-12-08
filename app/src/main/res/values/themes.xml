@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2015 - 2024 Rime community
+
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+<resources>
+    <style name="Theme.TrimeAppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:colorAccent" >@color/colorAccent</item>
+    </style>
+
+    <style name="Theme.DialogTheme" parent="@android:style/Theme.DeviceDefault.Light.Dialog" />
+
+    <!--
+      输入法窗口的专用主题：输入窗口是整屏的，面板只占其中一块（悬浮形态尤其明显），
+      窗口底色必须完全透明，否则面板左右/下方、以及面板底边那 90dp 空隙都会露出白底。
+      父主题与 App 主题一致，只把两层窗口底色改成 transparent。
+    -->
+    <style name="Theme.TrimeIme" parent="Theme.TrimeAppTheme">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
+        <!-- 透明窗口必须有 translucent 表面：不透明的窗口表面会把「透明」画成黑色。 -->
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

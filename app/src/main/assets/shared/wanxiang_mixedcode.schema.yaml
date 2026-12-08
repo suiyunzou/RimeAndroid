@@ -1,0 +1,36 @@
+# Rime schema
+# encoding: utf-8
+#
+# wanxiang_mixedcode · 由 wanxiang.schema.yaml 依赖引用，不单独出现在方案选单
+# 词库来自 amzxyz/rime-wanxiang（CC BY 4.0）。
+# 与本方案的唯一差异：去掉 __build_info（librime 1.16.1 的部署产物）。
+
+engine:
+  processors:
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - table_translator
+menu:
+  page_size: 9
+schema:
+  name: "万象混合编码"
+  schema_id: wanxiang_mixedcode
+  version: 1.0
+speller:
+  algebra:
+    - "xlit/āáǎàōóǒòēéěèīíǐìūúǔùǖǘǚǜüńňǹ/aaaaooooeeeeiiiiuuuuvvvvvnnn/"
+    - "xform/'//"
+    - "derive/^.+$/\\L$0/"
+    - "derive/^.+$/\\U$0/"
+  alphabet: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
+translator:
+  dictionary: wanxiang_mixedcode
+  enable_completion: true
+  enable_sentence: false
+  enable_user_dict: true

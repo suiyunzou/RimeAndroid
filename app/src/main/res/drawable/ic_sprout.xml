@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Experimental-feature marker: one stem and two leaves, readable on light and dark cards.
+  Callers may tint it; the built-in green is the default for plain drawable use.
+
+  The 24 dp viewport is kept so the same asset scales from 20 dp (badge) to 24 dp+ without
+  redrawing. The stem is 2.5 units and both leaves were widened from the former thin slivers
+  (17 dp, 1.8 stroke) so the mark reads at a glance instead of looking like a hair.
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Lower-left leaf: fuller belly, springing straight out of the stem. -->
+    <path
+        android:fillColor="#FF4C8F58"
+        android:pathData="M12,14.9C8.7,14.9 5.8,13.1 4.4,9.9C7.8,9.1 11.2,10.7 12,14.9Z" />
+    <!-- Upper-right leaf: rounds up and to the right like a real sprout. -->
+    <path
+        android:fillColor="#FF4C8F58"
+        android:pathData="M12,10.9C12.9,7.4 15.7,5.4 19.6,5.9C18.7,9.6 15.9,11.8 12,10.9Z" />
+    <!-- Stem, thick enough to survive a 20 dp render. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,21.4L12,10.6"
+        android:strokeColor="#FF4C8F58"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+</vector>

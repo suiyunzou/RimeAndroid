@@ -1,0 +1,39 @@
+# Rime schema
+# encoding: utf-8
+#
+# wanxiang_english · 由 wanxiang.schema.yaml 依赖引用，不单独出现在方案选单
+# 词库来自 amzxyz/rime-wanxiang（CC BY 4.0）。
+# 与本方案的唯一差异：去掉 __build_info（librime 1.16.1 的部署产物）。
+
+engine:
+  processors:
+    - speller
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - abc_segmentor
+    - fallback_segmentor
+  translators:
+    - table_translator
+menu:
+  page_size: 9
+schema:
+  name: "万象英文"
+  schema_id: wanxiang_english
+  version: 1.0
+speller:
+  algebra:
+    - "derive/^.+$/\\L$0/"
+    - "derive/^.+$/\\U$0/"
+    - "derive/^./\\U$0/"
+  alphabet: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ
+  delimiter: " '"
+translator:
+  comment_format:
+    - "xform/.*//"
+  dictionary: wanxiang_english
+  enable_completion: true
+  enable_sentence: false
+  enable_user_dict: true
+  user_dict: wanxiang_english

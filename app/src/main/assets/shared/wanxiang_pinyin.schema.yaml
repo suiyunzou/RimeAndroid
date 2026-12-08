@@ -1,0 +1,57 @@
+schema:
+  schema_id: wanxiang_pinyin
+  name: Wanxiang canonical pinyin and abbreviations (internal)
+  version: '1.0'
+speller:
+  algebra:
+  - xform/Ⅰ//
+  - xform/^([a-z]+)$/$1④/
+  - xform/ā([a-z]*)$/a$1①/
+  - xform/á([a-z]*)$/a$1②/
+  - xform/ǎ([a-z]*)$/a$1③/
+  - xform/à([a-z]*)$/a$1④/
+  - xform/ō([a-z]*)$/o$1①/
+  - xform/ó([a-z]*)$/o$1②/
+  - xform/ǒ([a-z]*)$/o$1③/
+  - xform/ò([a-z]*)$/o$1④/
+  - xform/ē([a-z]*)$/e$1①/
+  - xform/é([a-z]*)$/e$1②/
+  - xform/ě([a-z]*)$/e$1③/
+  - xform/è([a-z]*)$/e$1④/
+  - xform/ī([a-z]*)$/i$1①/
+  - xform/í([a-z]*)$/i$1②/
+  - xform/ǐ([a-z]*)$/i$1③/
+  - xform/ì([a-z]*)$/i$1④/
+  - xform/ū([a-z]*)$/u$1①/
+  - xform/ú([a-z]*)$/u$1②/
+  - xform/ǔ([a-z]*)$/u$1③/
+  - xform/ù([a-z]*)$/u$1④/
+  - xform/ǖ([a-z]*)$/v$1①/
+  - xform/ǘ([a-z]*)$/v$1②/
+  - xform/ǚ([a-z]*)$/v$1③/
+  - xform/ǜ([a-z]*)$/v$1④/
+  - xform/ü/v/
+  - xform/ń([a-z]*)$/n$1②/
+  - xform/ň([a-z]*)$/n$1③/
+  - xform/ǹ([a-z]*)$/n$1④/
+  - xform/m̄([a-z]*)$/m$1①/
+  - xform/m̄([a-z]*)$/m$1①/
+  - xform/ḿ([a-z]*)$/m$1②/
+  - xform/m̀([a-z]*)$/m$1④/
+  - xlit/①②③④/7890
+  - derive/([nl])ve(\d)/$1ue$2/
+  - derive/^([jqxy])v(\d)$/$1u$2/
+  - derive/^([jqxy])u(\d)$/$1v$2/
+  - abbrev/^([zcs]h).+$/$1/
+  - abbrev/^([zcs]h).+(\d)$/$1$2/
+  - abbrev/^([qwrtypsdfghjklzxcbnm]).+$/$1/
+  - abbrev/^([qwrtypsdfghjklzxcbnm]).+(\d)$/$1$2/
+  - abbrev/^([aoe])([ioun])(\d)$/$1/
+  - abbrev/^([aoe])([ioun])(\d)$/$1$3/
+  - derive/(.+)(\d)/$1/
+  alphabet: abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ
+  delimiter: ' '''
+  initials: abcdefghijklmnopqrstuwxyzABCDEFGHIJKLMNOPQRSTUWXYZ
+translator:
+  dictionary: wanxiang
+  prism: wanxiang_pinyin

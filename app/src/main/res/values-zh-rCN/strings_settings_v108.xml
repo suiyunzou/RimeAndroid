@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  V1.0.8 设置页文案的简体中文版本，与 values/strings_settings_v108.xml 一一对应。
+  默认 values 目录在本仓库即中文，因此两份内容一致；保留这份是为了以后拆语言时不用回头补。
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <string name="motion_preview_description">%1$s，动态预览</string>
+
+    <string name="settings_summary_sentence">一句长话会整句排到候选第一位，不用逐词挑。</string>
+    <string name="settings_summary_glide">按住手指划过一个词的字母，抬手直接上词。</string>
+    <string name="settings_summary_correction">按错的拼音会自动找回正确候选，并在候选里标出改动。</string>
+    <string name="settings_summary_candidate_emoji">候选行里混排表情，不用切到表情键盘。</string>
+    <string name="settings_summary_pinyin_cursor">拼音还没上屏时就能滑动移动光标。</string>
+
+    <string name="settings_summary_enter_hold">点按回车发送或搜索，按住回车插入换行。</string>
+    <string name="settings_summary_cursor_gesture">长按字母后左右拖动，逐字移动光标。</string>
+    <string name="settings_summary_key_badge">键帽左上角的小符号提示拨动内容，关闭后只看字母。</string>
+    <string name="settings_summary_key_hint">主题给键帽配的小字提示，关闭后只留字母和角标。</string>
+    <string name="settings_summary_backspace_gesture">按住 ⌫ 连续删除，划得越远删得越快。</string>
+    <string name="settings_summary_backspace_accel">按住后左右滑动改变删除速度，不滑就按原来的节奏删。</string>
+    <string name="settings_summary_backspace_undo">同一个手势里右滑，把刚删掉的字补回来。</string>
+    <string name="settings_summary_backspace_flick">沿拨动方向拨 ⌫ 清空本次连续上屏，反方向恢复。</string>
+    <string name="settings_summary_backspace_only">方向关闭后字母不再拨动，⌫ 仍可拨。</string>
+
+    <string name="settings_summary_footer_bar">底部的语言与语音功能栏，关闭后键盘更矮。</string>
+    <string name="floating_alpha_title">悬浮面板不透明度</string>
+    <string name="floating_alpha_summary" formatted="false">横屏悬浮键盘的不透明度：30% 最透，100% 完全不透明，默认 80%。</string>
+    <string name="floating_alpha_unit">%1$d%%</string>
+
+    <string name="settings_summary_clipboard_suggestion">复制文字后，候选行会出现「粘贴」建议，点一下就能粘贴。</string>
+</resources>

@@ -1,0 +1,18 @@
+{
+  "name": "词触发表情（万象）",
+  "segmentation": {
+    "type": "mmseg",
+    "dict": {
+      "type": "text",
+      "file": "emoji.txt"
+    }
+  },
+  "conversion_chain": [
+    {
+      "dict": {
+        "type": "text",
+        "file": "emoji.txt"
+      }
+    }
+  ]
+}

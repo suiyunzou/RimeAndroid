@@ -1,0 +1,872 @@
+{
+ "buckling-spring": {
+  "name": "Buckling Spring 弹簧键",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "buckling-spring-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/press/BACKSPACE.mp3",
+    "onset_sample": 406,
+    "gain_db": 11.6,
+    "rms_db": -24.1,
+    "peak_db": -4.66,
+    "sha256": "20b1b2da9670b8b4fb17c26daca3d97843189fc1e46fe81c7a79911ebc13067f"
+   },
+   "buckling-spring-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/press/ENTER.mp3",
+    "onset_sample": 873,
+    "gain_db": 11.59,
+    "rms_db": -24.0,
+    "peak_db": -5.09,
+    "sha256": "9e25407cc77a4a2178861c76f314c5d5a9aa0dde8a4f30e84b627491d9cedd20"
+   },
+   "buckling-spring-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/press/GENERIC_R0.mp3",
+    "onset_sample": 543,
+    "gain_db": 11.67,
+    "rms_db": -24.42,
+    "peak_db": -6.58,
+    "sha256": "ac7510691881f829463d409761d3284e0389666a469d5d1cf05c03c5604ce754"
+   },
+   "buckling-spring-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/press/SPACE.mp3",
+    "onset_sample": 157,
+    "gain_db": 11.84,
+    "rms_db": -24.99,
+    "peak_db": -6.74,
+    "sha256": "2c6b7e93c9eb43f2cc79e33e8b45eb9f6e76bb7c52fca2be6e320b9419c2f93a"
+   },
+   "buckling-spring-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/release/BACKSPACE.mp3",
+    "onset_sample": 1117,
+    "gain_db": 14.31,
+    "rms_db": -28.0,
+    "peak_db": -9.6,
+    "sha256": "bc25bb90646ffba97c0f956c9bd80a4c0995ec87a04f7ffbd95cfce709922a54"
+   },
+   "buckling-spring-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/release/ENTER.mp3",
+    "onset_sample": 676,
+    "gain_db": 12.55,
+    "rms_db": -26.36,
+    "peak_db": -7.82,
+    "sha256": "e21d90c69ce5b22261a0c5ae249797096b65eb419fbff9f405b6f492d00a5622"
+   },
+   "buckling-spring-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/release/GENERIC.mp3",
+    "onset_sample": 1613,
+    "gain_db": 13.4,
+    "rms_db": -27.3,
+    "peak_db": -7.81,
+    "sha256": "7d0141a7b926acca7659934369b42638e075f965ce9b52ee08169b3c1841abb1"
+   },
+   "buckling-spring-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/buckling/release/SPACE.mp3",
+    "onset_sample": 608,
+    "gain_db": 11.68,
+    "rms_db": -24.47,
+    "peak_db": -5.46,
+    "sha256": "d7750a3b5535848cf06ba31ad827ec072eba159aaed8c3b3eb70e35d68f2eac5"
+   }
+  }
+ },
+ "alps-blue": {
+  "name": "Alps SKCM 蓝轴",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "alps-blue-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/press/BACKSPACE.mp3",
+    "onset_sample": 566,
+    "gain_db": 4.29,
+    "rms_db": -24.82,
+    "peak_db": -3.76,
+    "sha256": "e4e156b6b6f59d9a210a3561b695fce97a2f245eac3911be2bfa4d07eefee491"
+   },
+   "alps-blue-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/press/ENTER.mp3",
+    "onset_sample": 985,
+    "gain_db": 3.81,
+    "rms_db": -24.37,
+    "peak_db": -3.67,
+    "sha256": "6baf73742f98a053f753b6f5835eb1f25a3ae31efbde3399f6dbdeba3bf059c1"
+   },
+   "alps-blue-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/press/GENERIC_R0.mp3",
+    "onset_sample": 65,
+    "gain_db": 6.17,
+    "rms_db": -26.0,
+    "peak_db": -5.23,
+    "sha256": "1622071c770e05fc9fafc7731522d0563495468f4f1e183ad0f292cb663deef9"
+   },
+   "alps-blue-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/press/SPACE.mp3",
+    "onset_sample": 162,
+    "gain_db": 3.48,
+    "rms_db": -24.0,
+    "peak_db": -4.21,
+    "sha256": "0f2998a6fd15ce07ee195a77f7354e42b6b8932197c7071988a9b419815cd6c5"
+   },
+   "alps-blue-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/release/BACKSPACE.mp3",
+    "onset_sample": 331,
+    "gain_db": 9.27,
+    "rms_db": -27.06,
+    "peak_db": -7.63,
+    "sha256": "5e948b0901d285b7c4c43e167344209c6ee80b5a784e4093f15e623c99c44a13"
+   },
+   "alps-blue-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/release/ENTER.mp3",
+    "onset_sample": 129,
+    "gain_db": 12.16,
+    "rms_db": -27.63,
+    "peak_db": -9.42,
+    "sha256": "be8201f5d3af531c98a40a1716f166ab02b5d99ba8fc8d50b9079b51c23f8420"
+   },
+   "alps-blue-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/release/GENERIC.mp3",
+    "onset_sample": 349,
+    "gain_db": 15.1,
+    "rms_db": -28.0,
+    "peak_db": -12.37,
+    "sha256": "051eb41f2022ffe4be76a82ba939a0acda06e5723266caf689b6b89be39551fb"
+   },
+   "alps-blue-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/bluealps/release/SPACE.mp3",
+    "onset_sample": 426,
+    "gain_db": 11.44,
+    "rms_db": -27.51,
+    "peak_db": -8.96,
+    "sha256": "55fa88546ce04a0ba4ad6dc3b0c0a1ae22b7353d01cf00254c219a7e4efb4672"
+   }
+  }
+ },
+ "kailh-box-navy": {
+  "name": "Kailh Box Navy 海军蓝",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "kailh-box-navy-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/press/BACKSPACE.mp3",
+    "onset_sample": 514,
+    "gain_db": 9.93,
+    "rms_db": -26.24,
+    "peak_db": -5.31,
+    "sha256": "76b92e56c2a90aead97ff97853d079381fbfa48b0f444f7553182d7b04915c6c"
+   },
+   "kailh-box-navy-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/press/ENTER.mp3",
+    "onset_sample": 104,
+    "gain_db": 8.71,
+    "rms_db": -25.55,
+    "peak_db": -5.35,
+    "sha256": "c065db9258da1e944ff6ab5bba01085a2bd6b83e3294d4e66b5313dc21865798"
+   },
+   "kailh-box-navy-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/press/GENERIC_R0.mp3",
+    "onset_sample": 341,
+    "gain_db": 16.73,
+    "rms_db": -27.99,
+    "peak_db": -6.74,
+    "sha256": "5395f79d0123676b74cac4498f51622c054562a98d619eb47b88a0f68293f172"
+   },
+   "kailh-box-navy-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/press/SPACE.mp3",
+    "onset_sample": 588,
+    "gain_db": 7.06,
+    "rms_db": -24.0,
+    "peak_db": -2.47,
+    "sha256": "3a1f8bb4c2e7c6b844763e81af2b6274cdd0a2e0e685f9c8dca201e35c9f013e"
+   },
+   "kailh-box-navy-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/release/BACKSPACE.mp3",
+    "onset_sample": 54,
+    "gain_db": 9.09,
+    "rms_db": -25.79,
+    "peak_db": -5.72,
+    "sha256": "0f3fabd22a07b0eef3da43080a4ede21eab6860d0f2b4fad4fff0568862e47a4"
+   },
+   "kailh-box-navy-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/release/ENTER.mp3",
+    "onset_sample": 87,
+    "gain_db": 8.68,
+    "rms_db": -25.53,
+    "peak_db": -8.03,
+    "sha256": "8968562d1b02d0dfb10c8a5e06a59d50b09408ce8c9ff49f9e421830dfc70d89"
+   },
+   "kailh-box-navy-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/release/GENERIC.mp3",
+    "onset_sample": 67,
+    "gain_db": 16.83,
+    "rms_db": -28.0,
+    "peak_db": -6.51,
+    "sha256": "bfe9765aebd28d9170f45a7f35998e53fa11c01240f57c6e6a549a4e172010ac"
+   },
+   "kailh-box-navy-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/boxnavy/release/SPACE.mp3",
+    "onset_sample": 1074,
+    "gain_db": 9.22,
+    "rms_db": -25.87,
+    "peak_db": -6.86,
+    "sha256": "a306d64d75e4c1c4c6251f6561477eaf8f6616c97320945806abdf796cb8227d"
+   }
+  }
+ },
+ "cream": {
+  "name": "NK Cream 奶油轴",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "cream-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/press/BACKSPACE.mp3",
+    "onset_sample": 1033,
+    "gain_db": 4.23,
+    "rms_db": -25.21,
+    "peak_db": -0.92,
+    "sha256": "bdaba56cbcadcd9057fe8e608a992d0a87b436050c8ed0f4331535a4dc910dc5"
+   },
+   "cream-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/press/ENTER.mp3",
+    "onset_sample": 100,
+    "gain_db": 8.0,
+    "rms_db": -25.62,
+    "peak_db": -3.87,
+    "sha256": "e78a7dec506193e80017b3e7404267e3f4b12cb2c4860c77b7879a0ec2c936bd"
+   },
+   "cream-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/press/GENERIC_R0.mp3",
+    "onset_sample": 113,
+    "gain_db": 14.13,
+    "rms_db": -27.17,
+    "peak_db": -4.25,
+    "sha256": "09f1b8cf16170fe80e85090f3f6c276c67b3619491166fbea22e1fa2c90b56ed"
+   },
+   "cream-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/press/SPACE.mp3",
+    "onset_sample": 247,
+    "gain_db": 6.79,
+    "rms_db": -25.01,
+    "peak_db": -2.18,
+    "sha256": "f23a1e7c88aa32d5cf9733afb742cf676bfd9b76a84b240ef3a0786a0a55c936"
+   },
+   "cream-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/release/BACKSPACE.mp3",
+    "onset_sample": 464,
+    "gain_db": 15.87,
+    "rms_db": -27.39,
+    "peak_db": -3.9,
+    "sha256": "36ef94584ada2ca19b032156eace4108bfebcaa2ce9498e1469540c461e5836b"
+   },
+   "cream-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/release/ENTER.mp3",
+    "onset_sample": 367,
+    "gain_db": 25.97,
+    "rms_db": -28.0,
+    "peak_db": -8.31,
+    "sha256": "524e0c1e25b8c85495f31ab8e835bbaf9e601cf0465e563188cc1c43f0845f28"
+   },
+   "cream-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/release/GENERIC.mp3",
+    "onset_sample": 600,
+    "gain_db": 15.97,
+    "rms_db": -27.4,
+    "peak_db": -4.79,
+    "sha256": "23462ccc7d650aa647bc2e1fdb84b2abd3fabebdd32d7cd687082f5773803b1b"
+   },
+   "cream-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/cream/release/SPACE.mp3",
+    "onset_sample": 80,
+    "gain_db": 11.73,
+    "rms_db": -26.75,
+    "peak_db": -4.06,
+    "sha256": "805cb9ef4c1dac90790c188c37d66271fe32c5294becb7a5b37cdb96a61656fd"
+   }
+  }
+ },
+ "alpaca": {
+  "name": "Durock Alpaca 羊驼轴",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "alpaca-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/press/BACKSPACE.mp3",
+    "onset_sample": 152,
+    "gain_db": 11.25,
+    "rms_db": -24.0,
+    "peak_db": -1.19,
+    "sha256": "982e0d5765752f4d646bdd5546ec0b0918ff7c0c24384e93b237d2d04539ed1b"
+   },
+   "alpaca-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/press/ENTER.mp3",
+    "onset_sample": 652,
+    "gain_db": 11.75,
+    "rms_db": -26.36,
+    "peak_db": -0.92,
+    "sha256": "d9c751477d424789b182635b874c6c6de2293da96bb581624f252970caffa8ed"
+   },
+   "alpaca-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/press/GENERIC_R0.mp3",
+    "onset_sample": 84,
+    "gain_db": 15.39,
+    "rms_db": -27.26,
+    "peak_db": -4.32,
+    "sha256": "1b158438a427f69431fa949f91183def549ac487ec86ece40e5c4d4095ea5806"
+   },
+   "alpaca-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/press/SPACE.mp3",
+    "onset_sample": 462,
+    "gain_db": 11.86,
+    "rms_db": -24.92,
+    "peak_db": -1.32,
+    "sha256": "a62db857375ec44d71a049336ffa5113e0277ac9e164f9304418befe090b30d4"
+   },
+   "alpaca-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/release/BACKSPACE.mp3",
+    "onset_sample": 203,
+    "gain_db": 17.26,
+    "rms_db": -27.86,
+    "peak_db": -7.3,
+    "sha256": "c4c9d006c6d97762f391259aa4ad1cea62db62061d5b9d10f000db07e7fbde93"
+   },
+   "alpaca-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/release/ENTER.mp3",
+    "onset_sample": 294,
+    "gain_db": 16.44,
+    "rms_db": -27.63,
+    "peak_db": -4.15,
+    "sha256": "36b55ff04b618286dd1593d61005a82a92aae81863d9b80e52889228634132eb"
+   },
+   "alpaca-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/release/GENERIC.mp3",
+    "onset_sample": 67,
+    "gain_db": 17.8,
+    "rms_db": -28.0,
+    "peak_db": -7.16,
+    "sha256": "1ca60110273fa363ccf95a6ab53275f83d7c21978301d2bcfbd3991559759e74"
+   },
+   "alpaca-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/alpaca/release/SPACE.mp3",
+    "onset_sample": 67,
+    "gain_db": 14.79,
+    "rms_db": -27.02,
+    "peak_db": -3.59,
+    "sha256": "47b5b828ee468f44305e2ba7811315fe0c3bde777ef5e97dbc3d9a9db1e4d6d5"
+   }
+  }
+ },
+ "gateron-black-ink": {
+  "name": "Gateron 黑墨 V2",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "gateron-black-ink-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/press/BACKSPACE.mp3",
+    "onset_sample": 610,
+    "gain_db": 13.29,
+    "rms_db": -26.34,
+    "peak_db": -6.25,
+    "sha256": "b64a2ef0b3300a638e841a455ebbc333ffd9b0ac5228026cd18fd25d62462462"
+   },
+   "gateron-black-ink-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/press/ENTER.mp3",
+    "onset_sample": 731,
+    "gain_db": 14.35,
+    "rms_db": -26.61,
+    "peak_db": -1.98,
+    "sha256": "69605dc64bc25094099254708cac9d81ab1f3c031e8f28badfd40055fb9d104e"
+   },
+   "gateron-black-ink-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/press/GENERIC_R0.mp3",
+    "onset_sample": 105,
+    "gain_db": 11.6,
+    "rms_db": -25.77,
+    "peak_db": -0.98,
+    "sha256": "e428d8c4e148be8e0da64dc1888c35251857892ed8a607f918a409da4552dac4"
+   },
+   "gateron-black-ink-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/press/SPACE.mp3",
+    "onset_sample": 169,
+    "gain_db": 8.2,
+    "rms_db": -24.5,
+    "peak_db": -0.92,
+    "sha256": "31cd6f880d02da096cc1087200b7e0fd4feb103efd61199b4fcbcf55f9e418a0"
+   },
+   "gateron-black-ink-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/release/BACKSPACE.mp3",
+    "onset_sample": 1826,
+    "gain_db": 19.14,
+    "rms_db": -27.39,
+    "peak_db": -7.11,
+    "sha256": "10d3e9aaeab706410667c02063ee8eb58bfe41fc59a9ffe063fe167066756816"
+   },
+   "gateron-black-ink-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/release/ENTER.mp3",
+    "onset_sample": 1258,
+    "gain_db": 29.21,
+    "rms_db": -28.0,
+    "peak_db": -9.08,
+    "sha256": "94430c339c4cb446f0d53854055f57360ac73e97a1faff8e8b2691b57bef289f"
+   },
+   "gateron-black-ink-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/release/GENERIC.mp3",
+    "onset_sample": 54,
+    "gain_db": 14.57,
+    "rms_db": -26.66,
+    "peak_db": -4.19,
+    "sha256": "4e99d069878e074251bfdc6e729948115cb6678a06674ace883e3732e3d30f26"
+   },
+   "gateron-black-ink-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/blackink/release/SPACE.mp3",
+    "onset_sample": 206,
+    "gain_db": 15.53,
+    "rms_db": -26.86,
+    "peak_db": -4.35,
+    "sha256": "6641750c7cc5e646d7a72c303e9a9fa73382a79b345b8b3a69fc11e0eaaf0441"
+   }
+  }
+ },
+ "gateron-red-ink": {
+  "name": "Gateron 红墨 V2",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "gateron-red-ink-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/press/BACKSPACE.mp3",
+    "onset_sample": 65,
+    "gain_db": 7.68,
+    "rms_db": -24.82,
+    "peak_db": -0.94,
+    "sha256": "b792bae8ef3294ea23707007e30f602e2cf5f45cc3fd11431db9f2873edfa879"
+   },
+   "gateron-red-ink-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/press/ENTER.mp3",
+    "onset_sample": 63,
+    "gain_db": 7.65,
+    "rms_db": -24.8,
+    "peak_db": -3.0,
+    "sha256": "8a61e9893099cf225d3069694c1ab2667f1778a506fdf52263fc1896ce21f72d"
+   },
+   "gateron-red-ink-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/press/GENERIC_R0.mp3",
+    "onset_sample": 95,
+    "gain_db": 9.05,
+    "rms_db": -25.63,
+    "peak_db": -1.37,
+    "sha256": "85505a098e09240a43ba21534006e7350dbfc69520e82e99b25a1ea2d9581042"
+   },
+   "gateron-red-ink-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/press/SPACE.mp3",
+    "onset_sample": 480,
+    "gain_db": 6.73,
+    "rms_db": -24.0,
+    "peak_db": -0.93,
+    "sha256": "d8bd8f7eb6bc45a892891a6e85fb8c45a61badc27249260919bb370c597b7861"
+   },
+   "gateron-red-ink-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/release/BACKSPACE.mp3",
+    "onset_sample": 34,
+    "gain_db": 22.42,
+    "rms_db": -28.0,
+    "peak_db": -7.55,
+    "sha256": "c114f8bebf30b6225e69249004c36dd5ea055c3d9d0aed54c2956e3fa8dc060e"
+   },
+   "gateron-red-ink-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/release/ENTER.mp3",
+    "onset_sample": 199,
+    "gain_db": 18.5,
+    "rms_db": -27.71,
+    "peak_db": -6.81,
+    "sha256": "7a261bd34bff8850504157466097e79d75dd70cf722dce2ddecf5ce0b91a01cc"
+   },
+   "gateron-red-ink-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/release/GENERIC.mp3",
+    "onset_sample": 312,
+    "gain_db": 16.07,
+    "rms_db": -27.44,
+    "peak_db": -2.7,
+    "sha256": "755b4a7bc6fdf5911bb96e69a2d9c8f51e946f5d5639bb6b9c929dcfcf7a0d15"
+   },
+   "gateron-red-ink-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/redink/release/SPACE.mp3",
+    "onset_sample": 490,
+    "gain_db": 16.63,
+    "rms_db": -27.51,
+    "peak_db": -6.55,
+    "sha256": "11b4b0e5ab401937c1576b247dd61cf0e36d41509957d53860a7fc882967273a"
+   }
+  }
+ },
+ "turquoise": {
+  "name": "JWK 青绿轴",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "turquoise-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/press/BACKSPACE.mp3",
+    "onset_sample": 220,
+    "gain_db": 11.96,
+    "rms_db": -24.65,
+    "peak_db": -1.78,
+    "sha256": "58c37233a1210f09ae3d3d4ea1c1d1675a89ac82c6341e6aacfe77cc813199cc"
+   },
+   "turquoise-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/press/ENTER.mp3",
+    "onset_sample": 80,
+    "gain_db": 11.25,
+    "rms_db": -24.15,
+    "peak_db": -0.92,
+    "sha256": "2b17dd18691ecbf8258285db96fee57513086adf105c7fe1c4dc9d28f3923cf0"
+   },
+   "turquoise-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/press/GENERIC_R0.mp3",
+    "onset_sample": 225,
+    "gain_db": 10.16,
+    "rms_db": -25.3,
+    "peak_db": -0.92,
+    "sha256": "2426c7e915567ee6e0de4981f8feadbc935401a3f0a4ce8ae9e4abf70811a9c0"
+   },
+   "turquoise-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/press/SPACE.mp3",
+    "onset_sample": 287,
+    "gain_db": 12.75,
+    "rms_db": -25.31,
+    "peak_db": -2.68,
+    "sha256": "24805d5dad7e7e222d81002699714e8d75484941f0d10075c66712cbf5f9d830"
+   },
+   "turquoise-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/release/BACKSPACE.mp3",
+    "onset_sample": 270,
+    "gain_db": 18.18,
+    "rms_db": -27.44,
+    "peak_db": -5.5,
+    "sha256": "32ebf4de05fc51af140699cc8f3f329a3d0f528babcc5ada035ccad6c2b99484"
+   },
+   "turquoise-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/release/ENTER.mp3",
+    "onset_sample": 125,
+    "gain_db": 13.4,
+    "rms_db": -25.74,
+    "peak_db": -5.25,
+    "sha256": "e6b13a6003f3c4c3e941b2e18c9dcc403b8fc9bc9c4e6038bccddd3cfb3e1e2c"
+   },
+   "turquoise-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/release/GENERIC.mp3",
+    "onset_sample": 346,
+    "gain_db": 20.32,
+    "rms_db": -27.83,
+    "peak_db": -4.4,
+    "sha256": "626bc86c23fe3b84c07b343409d856c0906fc9dc2f0c1fba43834cba90d961d0"
+   },
+   "turquoise-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/turquoise/release/SPACE.mp3",
+    "onset_sample": 40,
+    "gain_db": 21.58,
+    "rms_db": -28.0,
+    "peak_db": -4.99,
+    "sha256": "62761b78a0b671df83c4c4a838dd310a74a4d8862eb06cff6b0236910fa1c63a"
+   }
+  }
+ },
+ "holy-panda": {
+  "name": "Holy Panda",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "holy-panda-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/press/BACKSPACE.mp3",
+    "onset_sample": 50,
+    "gain_db": 5.96,
+    "rms_db": -24.76,
+    "peak_db": -3.91,
+    "sha256": "f2f720c9e41ce38efa7176a377e5f5c8b99db418682e2d2f2b3b4333fec1975e"
+   },
+   "holy-panda-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/press/ENTER.mp3",
+    "onset_sample": 54,
+    "gain_db": 5.12,
+    "rms_db": -24.0,
+    "peak_db": -4.52,
+    "sha256": "3d3090fef26d4fa93994d83089ff6c29ea8d91ae41f483a25029e3cb6be6e159"
+   },
+   "holy-panda-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/press/GENERIC_R0.mp3",
+    "onset_sample": 124,
+    "gain_db": 8.01,
+    "rms_db": -25.92,
+    "peak_db": -3.98,
+    "sha256": "3e965766d4d5e0d2d304ac8b80d054783ed9cf7f40889d9b5131ba85ff0ec211"
+   },
+   "holy-panda-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/press/SPACE.mp3",
+    "onset_sample": 396,
+    "gain_db": 6.38,
+    "rms_db": -25.06,
+    "peak_db": -4.84,
+    "sha256": "fba557f2452d236589193fe8c487d287016614904a5c9af448582997e3ec8f82"
+   },
+   "holy-panda-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/release/BACKSPACE.mp3",
+    "onset_sample": 247,
+    "gain_db": 13.14,
+    "rms_db": -27.3,
+    "peak_db": -4.9,
+    "sha256": "a7886583a48e90130d0f4e0cc76726d7d8fc3876d7d00bf4d3cf85d0142eb0a2"
+   },
+   "holy-panda-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/release/ENTER.mp3",
+    "onset_sample": 45,
+    "gain_db": 16.69,
+    "rms_db": -27.75,
+    "peak_db": -6.11,
+    "sha256": "446e073a5ac8aaa068db0301316cb07b30c32be4484712a5d7cc136228f5f9ba"
+   },
+   "holy-panda-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/release/GENERIC.mp3",
+    "onset_sample": 133,
+    "gain_db": 19.83,
+    "rms_db": -28.0,
+    "peak_db": -9.51,
+    "sha256": "243a0950de91de9a5ead7e05dc533a04fbfce2aaa24dc48999393ff5201cbd43"
+   },
+   "holy-panda-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/holypanda/release/SPACE.mp3",
+    "onset_sample": 82,
+    "gain_db": 15.07,
+    "rms_db": -27.57,
+    "peak_db": -5.59,
+    "sha256": "88c4140b2d92055b0761032bc68a519001cba92c2c0e5928f44d4baa1dabeff7"
+   }
+  }
+ },
+ "mx-black-v2": {
+  "name": "Cherry MX 黑轴（新版录音）",
+  "author": "Thomas Lai (tplai/kbsim)",
+  "license": "MIT",
+  "files": {
+   "mx-black-v2-delete-down.wav": {
+    "role": "delete",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/press/BACKSPACE.mp3",
+    "onset_sample": 70,
+    "gain_db": 7.39,
+    "rms_db": -25.98,
+    "peak_db": -3.24,
+    "sha256": "01de7150b620dc1a730b63f197355f0c9bbbbdf6f718307d9e96f1b95201c6dc"
+   },
+   "mx-black-v2-enter-down.wav": {
+    "role": "enter",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/press/ENTER.mp3",
+    "onset_sample": 164,
+    "gain_db": 7.76,
+    "rms_db": -26.16,
+    "peak_db": -2.9,
+    "sha256": "1025231ee58ce2eb5de166e1bd442757ffddf981778cdf25aee95de38e21115f"
+   },
+   "mx-black-v2-key-down.wav": {
+    "role": "key",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/press/GENERIC_R0.mp3",
+    "onset_sample": 164,
+    "gain_db": 6.72,
+    "rms_db": -25.62,
+    "peak_db": -0.94,
+    "sha256": "dc4fc4e286bc4d4bb425ebc108d57eeeae5e844522d649c0340dd85b45f2aeeb"
+   },
+   "mx-black-v2-space-down.wav": {
+    "role": "space",
+    "phase": "down",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/press/SPACE.mp3",
+    "onset_sample": 105,
+    "gain_db": 4.25,
+    "rms_db": -24.58,
+    "peak_db": -0.92,
+    "sha256": "3ea647f3ba406cda9cb65da484597adc7094cf4a8b51890d541b273f8daf1562"
+   },
+   "mx-black-v2-delete-up.wav": {
+    "role": "delete",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/release/BACKSPACE.mp3",
+    "onset_sample": 167,
+    "gain_db": 11.72,
+    "rms_db": -27.37,
+    "peak_db": -5.53,
+    "sha256": "c057fc48fd0333965136b9ac00eec930744ff16ad04b74b7717d0e4488f0e673"
+   },
+   "mx-black-v2-enter-up.wav": {
+    "role": "enter",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/release/ENTER.mp3",
+    "onset_sample": 180,
+    "gain_db": 15.56,
+    "rms_db": -27.97,
+    "peak_db": -6.72,
+    "sha256": "31a55b247519da84d43dd554966c10b252bc4d9c01b68d26a42b0d543ac660e1"
+   },
+   "mx-black-v2-key-up.wav": {
+    "role": "key",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/release/GENERIC.mp3",
+    "onset_sample": 1270,
+    "gain_db": 15.84,
+    "rms_db": -28.0,
+    "peak_db": -2.49,
+    "sha256": "8ee55a069d033fe4149548255a6b76ee07dfd586cf5225b9b7e351e438662365"
+   },
+   "mx-black-v2-space-up.wav": {
+    "role": "space",
+    "phase": "up",
+    "upstream": "https://raw.githubusercontent.com/tplai/kbsim/master/src/assets/audio/mxblack/release/SPACE.mp3",
+    "onset_sample": 80,
+    "gain_db": 6.04,
+    "rms_db": -25.28,
+    "peak_db": -0.92,
+    "sha256": "59fdf5da9c17aa192ec39878345701f9f84bfe7168dd03d99556a5234bc9eedc"
+   }
+  }
+ }
+}

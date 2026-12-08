@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.liyu.ime.smart
+
+import com.liyu.data.theme.model.KeyActionToken
+import com.liyu.data.theme.model.PresetKey
+import com.liyu.data.theme.model.TextKeyboard
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import kotlin.math.abs
+
+/**
+ * 26 键 123 数字面板：主题键位解析、运算符列滚动与几何/高度预算。
+ *
+ * 这三块都是纯计算，运行时（`NumberPadView`/`NumberPadWindow`）只是把结果画出来，
+ * 所以布局是否与截图一致、高度是否与 26 键数字页一致，可以在这里直接验算。
+ */
+class NumberPadSpecTest : FunSpec({
+    fun digit(label: String) = TextKeyboard.TextKey(click = KeyActionToken.Inline(label = label, commit = label))
+
+    fun named(token: String) = TextKeyboard.TextKey(click = KeyActionToken.Plain(token))
+
+    /** 几何断言统一按 0.01 px 内相等：列宽是除法算出来的，不能要求浮点逐位相同。 */
+    fun near(actual: Float, expected: Float) = abs(actual - expected) < 0.01f
+
+    /** 与内置主题的 `number_t9_right` 页同构：9 数字 + 末行 ⌫/./0 + 五个功能键（含地球）。 */
+    val themePage = TextKeyboard(
+        name = "数字与标点·九宫格",
+        columns = 3,
+        keys = (1..9).map { digit(it.toString()) } + listOf(
+            named("BackSpace"),
+            digit("."),
+            digit("0"),
+            named("Reference_letters"),
+            named("Reference_symbols"),
+            named("IME_switch"),
+            named("space"),
+            named("Return"),
+        ),
+    )
+
+    val presetKeys = mapOf(
+        "BackSpace" to PresetKey(label = "⌫", send = "BackSpace"),
+        "Reference_letters" to PresetKey(label = "简体", send = "Eisu_toggle", select = ".default"),
+        "Reference_symbols" to PresetKey(label = "#+=", send = "FUNCTION", command = "smart_input", option = "symbols"),
+        "IME_switch" to PresetKey(label = "ic@web", send = "LANGUAGE_SWITCH"),
+        "space" to PresetKey(label = "空格", send = "space"),
+        "Return" to PresetKey(label = "enter_labels", send = "Return"),
+    )
+
+    test("主题缺页时用内置兜底：9 数字 + 末行 . 0 ⌫ + 右列 ABC/#+=/空格/回车") {
+        val spec = NumberPadSpec.from(null, emptyMap())
+        spec shouldBe NumberPadSpec.DEFAULT
+        spec.digits.map { it.text } shouldBe (1..9).map { it.toString() }
+        spec.side.map { it.kind } shouldBe listOf(
+            NumberPadKind.COMMIT, NumberPadKind.COMMIT, NumberPadKind.DELETE,
+        )
+        spec.side.map { it.text } shouldBe listOf(".", "0", "")
+        spec.functions.map { it.kind } shouldBe listOf(
+            NumberPadKind.LETTERS, NumberPadKind.SYMBOLS, NumberPadKind.SPACE, NumberPadKind.ENTER,
+        )
+        // 字母页返回键固定是 ABC，不再沿用主题预设里的「简体」。
+        spec.functions.map { it.label } shouldBe listOf("ABC", "#+=", "空格", "↵")
+    }
+
+    test("主题页解析：前 9 个数字、末行归位成 . / 0 / ⌫、功能键按语义挑且丢掉地球键") {
+        val spec = NumberPadSpec.from(themePage, presetKeys)
+        spec.digits.map { it.text } shouldBe (1..9).map { it.toString() }
+        spec.side.map { it.kind } shouldBe listOf(
+            NumberPadKind.COMMIT, NumberPadKind.COMMIT, NumberPadKind.DELETE,
+        )
+        // 主题里是 ⌫/./0，面板按「. 0 ⌫」重排：0 因此落在 8 的正下方。
+        spec.side.map { it.text } shouldBe listOf(".", "0", "")
+        // 地球键不进面板：右列恒为四键，返回路径由「ABC」承担。
+        spec.functions.map { it.kind } shouldBe listOf(
+            NumberPadKind.LETTERS, NumberPadKind.SYMBOLS, NumberPadKind.SPACE, NumberPadKind.ENTER,
+        )
+        spec.functions.map { it.label } shouldBe listOf("ABC", "#+=", "空格", "enter_labels")
+    }
+
+    test("主题页显式写了字母键标签时保留它，没有写才用 ABC") {
+        val labelled = themePage.copy(
+            keys = themePage.keys.map { key ->
+                if ((key.click as? KeyActionToken.Plain)?.token == "Reference_letters") {
+                    key.copy(label = "abc-自定义")
+                } else {
+                    key
+                }
+            },
+        )
+        NumberPadSpec.from(labelled, presetKeys).functions.first().label shouldBe "abc-自定义"
+        // 只有预设键（主题 preset_keys）给了「简体」、页里没写标签时，面板仍然写 ABC。
+        NumberPadSpec.from(themePage, presetKeys).functions.first().label shouldBe "ABC"
+    }
+
+    test("末行顺序被主题改乱也能按语义归位（0 永远在 8 下方）") {
+        // 主题把 0 放在最上面、⌫ 放中间：面板仍按 . / 0 / ⌫ 排。
+        val shuffled = themePage.copy(
+            keys = (1..9).map { digit(it.toString()) } + listOf(
+                digit("0"), named("BackSpace"), digit("."),
+            ) + themePage.keys.drop(12),
+        )
+        val spec = NumberPadSpec.from(shuffled, presetKeys)
+        spec.side.map { it.kind } shouldBe listOf(
+            NumberPadKind.COMMIT, NumberPadKind.COMMIT, NumberPadKind.DELETE,
+        )
+        spec.side.map { it.text } shouldBe listOf(".", "0", "")
+    }
+
+    test("主题页缺删除键或数字不是 1–9 时整体回退，不拼半页") {
+        val noDelete = themePage.copy(
+            keys = (1..9).map { digit(it.toString()) } + listOf(digit("."), digit("0"), digit("x")) +
+                themePage.keys.drop(12),
+        )
+        NumberPadSpec.from(noDelete, presetKeys) shouldBe NumberPadSpec.DEFAULT
+        val notDigits = themePage.copy(keys = (1..9).map { digit("x") } + themePage.keys.drop(9))
+        NumberPadSpec.from(notDigits, presetKeys) shouldBe NumberPadSpec.DEFAULT
+    }
+
+    test("运算符列默认露出 + − × ÷，拖动一格滚动，越界回绕") {
+        val rail = OperatorRail()
+        rail.symbolAt(0) shouldBe "+"
+        rail.symbolAt(1) shouldBe "−"
+        rail.symbolAt(2) shouldBe "×"
+        rail.symbolAt(3) shouldBe "÷"
+        rail.dragBy(40f, 40f) // 手指上移一格
+        rail.offset shouldBe 1f
+        rail.symbolAt(0) shouldBe "−"
+        rail.symbolAt(3) shouldBe "("
+        rail.settle() shouldBe 0
+        rail.offset shouldBe 1f
+        // 回到开头再往前拖：最后一个符号下面接着是 +。
+        rail.reset()
+        rail.dragBy(40f * OperatorRail.DEFAULT_SYMBOLS.size, 40f)
+        rail.settle()
+        rail.symbolAt(0) shouldBe OperatorRail.DEFAULT_SYMBOLS.first()
+    }
+
+    test("运算符列：吸附到最近整格，松手后不再算拖动") {
+        val rail = OperatorRail()
+        rail.dragBy(52f, 40f) // 1.3 格
+        rail.dragging shouldBe true
+        rail.settle()
+        rail.offset shouldBe 1f
+        rail.dragging shouldBe false
+        rail.dragBy(-15f, 40f) // 0.375 格 → 吸附回 1
+        rail.settle()
+        rail.offset shouldBe 1f
+    }
+
+    test("运算符列：点按按手指落在第几格取符号") {
+        val rail = OperatorRail()
+        rail.symbolAtY(0f, 40f) shouldBe "+"
+        rail.symbolAtY(39f, 40f) shouldBe "+"
+        rail.symbolAtY(40f, 40f) shouldBe "−"
+        rail.symbolAtY(1_000f, 40f) shouldBe "÷"
+    }
+
+    test("运算符列：拖动判定阈值缩小到 1 dp，按下即跟手") {
+        NumberPadGeometry.DRAG_SLOP_DP shouldBe 1f
+    }
+
+    test("几何：四行数字格压满正文，左运算符列 + 3 列数字 + 右功能列按 0.8:1:1:1:1 分配") {
+        val density = 3f
+        val body = (212 * density).toInt()
+        val g = NumberPadGeometry(1080f, body.toFloat(), density)
+        val pad = NumberPadGeometry.PAD_DP * density
+        // 没有单独的动作行：四行数字格 + 上下内边距就是整个正文。
+        near(g.rowHeight * NumberPadGeometry.DIGIT_ROWS, g.gridHeight) shouldBe true
+        near(g.gridHeight + pad * 2, body.toFloat()) shouldBe true
+        // 每格从旧版式的 (212 − 53 − 6) / 4 ≈ 38.25 dp 涨到 206 / 4 = 51.5 dp。
+        near(g.rowHeight / density, 51.5f) shouldBe true
+        g.digits.size shouldBe 9
+        g.side.size shouldBe 3
+        g.functions.size shouldBe 4
+        // 运算符列压满四行数字格，且比自己的一格数字列窄；一格高度与数字行同高。
+        g.rail.height shouldBe g.gridHeight
+        g.railCellHeight shouldBe g.rowHeight
+        (g.rail.width < g.digits[0].width) shouldBe true
+        // 列宽：unit = (1080 − 18) / (0.8 + 3 + 1) = 221.25 px，左列 177 px。
+        val unit = (1080f - pad * 2) / (NumberPadGeometry.RAIL_WEIGHT +
+            NumberPadGeometry.DIGIT_COLUMNS + NumberPadGeometry.FUNCTION_WEIGHT)
+        near(g.digits[0].width, unit) shouldBe true
+        near(g.rail.width, unit * NumberPadGeometry.RAIL_WEIGHT) shouldBe true
+        near(g.functions[0].width, unit) shouldBe true
+        // 数字按行优先排：1 2 3 / 4 5 6 / 7 8 9。
+        g.digits[1].left shouldBe g.digits[0].right
+        g.digits[3].top shouldBe g.digits[0].bottom
+        // 末行 . 0 ⌫ 在第四行：0 正好在 8 的正下方。
+        g.side[0].top shouldBe g.digits[6].bottom
+        g.side[1].left shouldBe g.digits[7].left
+        g.side[1].right shouldBe g.digits[7].right
+        g.side[1].centerX shouldBe g.digits[7].centerX
+        near(g.side[1].top, g.digits[7].bottom) shouldBe true
+        // 右功能列：紧贴数字格右侧、四格各自与一行数字格同高同顶（0/⌫ 那行是回车）。
+        near(g.functions[0].left, g.side[2].right) shouldBe true
+        g.functions.all { near(it.height, g.rowHeight) } shouldBe true
+        g.functions.map { it.centerX }.distinct().size shouldBe 1
+        (0 until NumberPadGeometry.DIGIT_ROWS).forEach { row ->
+            // 数字格只有 3 行 9 格；第 4 行是 side（. 0 ⌫），不能再用 digits 下标取。
+            near(g.functions[row].top, pad + g.rowHeight * row) shouldBe true
+        }
+        near(g.functions.last().bottom, body - pad) shouldBe true
+        near(g.functions.last().right, 1080f - pad) shouldBe true
+        // 三列（左运算符、数字、右功能）都远宽于 44 dp 的触控下限。
+        (g.rail.width / density >= 44f) shouldBe true
+        (g.digits[0].width / density >= 44f) shouldBe true
+        (g.functions[0].width / density >= 44f) shouldBe true
+    }
+
+    test("几何：命中分区分得开，越界返回 null") {
+        val density = 3f
+        val body = (212 * density).toInt()
+        val g = NumberPadGeometry(1080f, body.toFloat(), density)
+        g.hit(g.rail.centerX, g.rail.centerY) shouldBe NumberPadHit.Rail(2)
+        g.hit(g.digits[4].centerX, g.digits[4].centerY) shouldBe NumberPadHit.Digit(4)
+        g.hit(g.side[0].centerX, g.side[0].centerY) shouldBe NumberPadHit.Side(0)
+        g.hit(g.side[1].centerX, g.side[1].centerY) shouldBe NumberPadHit.Side(1)
+        g.hit(g.side[2].centerX, g.side[2].centerY) shouldBe NumberPadHit.Side(2)
+        // 右列四格：ABC / #+= / 空格 / 回车，自上而下。
+        g.hit(g.functions[0].centerX, g.functions[0].centerY) shouldBe NumberPadHit.Function(0)
+        g.hit(g.functions[2].centerX, g.functions[2].centerY) shouldBe NumberPadHit.Function(2)
+        g.hit(g.functions[3].centerX, g.functions[3].centerY) shouldBe NumberPadHit.Function(3)
+        g.hit(-1f, 0f) shouldBe null
+        // 正文最底部只剩内边距，没有任何键接住这一下。
+        g.hit(g.functions[3].centerX, body.toFloat() - 1f) shouldBe null
+    }
+
+    test("高度：横屏压到最小正文时四行仍是正文四等分，没有动作行再吃掉一档") {
+        val density = 3f
+        val body = (NumberPadHeight.MIN_BODY_DP * density).toInt()
+        val g = NumberPadGeometry(1080f, body.toFloat(), density)
+        near(g.rowHeight * NumberPadGeometry.DIGIT_ROWS, g.gridHeight) shouldBe true
+        near(g.gridHeight + NumberPadGeometry.PAD_DP * density * 2, body.toFloat()) shouldBe true
+        // 120 dp 正文：每格 (120 − 6) / 4 = 28.5 dp；旧版式先扣动作行，只剩约 18.9 dp。
+        near(g.rowHeight / density, 28.5f) shouldBe true
+        g.functions.size shouldBe NumberPadGeometry.DIGIT_ROWS
+    }
+
+    test("高度：竖屏与 26 键数字页逐像素相同（正文 + 底栏），横屏只往下压") {
+        val density = 3f
+        val referenceBody = (212 * density).toInt()
+        val footer = (36 * density).toInt()
+        val minBody = (NumberPadHeight.MIN_BODY_DP * density).toInt()
+        val portrait = NumberPadHeight.panelHeight(referenceBody, footer, 0, minBody)
+        portrait shouldBe referenceBody + footer
+        NumberPadHeight.bodyHeight(portrait, footer) shouldBe referenceBody
+        // 横屏预算比正文还小时：正文被压，总高不超过预算。
+        val landscapeBudget = (referenceBody * 0.7f).toInt()
+        val landscape = NumberPadHeight.panelHeight(referenceBody, footer, landscapeBudget, minBody)
+        landscape shouldBe landscapeBudget
+        NumberPadHeight.bodyHeight(landscape, footer) shouldBe landscapeBudget - footer
+        // 预算充足时不会被放大。
+        NumberPadHeight.panelHeight(referenceBody, footer, referenceBody * 3, minBody) shouldBe
+            referenceBody + footer
+    }
+
+    test("高度：正文不会被压到最小可点高度以下，也不会超过 26 键数字页") {
+        val minBody = 360
+        val footer = 108
+        val tiny = NumberPadHeight.panelHeight(636, footer, 200, minBody)
+        // 预算比最小高度还小时以预算为先：面板绝不顶出预算。
+        tiny shouldBe 200
+        NumberPadHeight.panelHeight(636, footer, 0, minBody) shouldBe 636 + footer
+        NumberPadHeight.panelHeight(636, footer, 0, minBody) shouldNotBe 999 + footer
+    }
+})

@@ -1,0 +1,714 @@
+{
+ "typos": [
+  {
+   "input": "shenmr",
+   "target": "什么"
+  },
+  {
+   "input": "yishrng",
+   "target": "医生"
+  },
+  {
+   "input": "chifa",
+   "target": "吃饭"
+  },
+  {
+   "input": "chabidup",
+   "target": "差不多"
+  },
+  {
+   "input": "shuijaio",
+   "target": "睡觉"
+  },
+  {
+   "input": "nlui",
+   "target": "努力"
+  },
+  {
+   "input": "fnegjign",
+   "target": "风景"
+  },
+  {
+   "input": "luli",
+   "target": "努力"
+  },
+  {
+   "input": "lili",
+   "target": "日历"
+  },
+  {
+   "input": "jieli",
+   "target": "节日"
+  },
+  {
+   "input": "jinan",
+   "target": "济南"
+  },
+  {
+   "input": "buhaoyisichdiaoole",
+   "target": "不好意思迟到了"
+  },
+  {
+   "input": "lingdaoli",
+   "target": "领导力"
+  },
+  {
+   "input": "wozaikaolvkaolv",
+   "target": "我再考虑考虑"
+  },
+  {
+   "input": "houduan",
+   "target": "后端"
+  },
+  {
+   "input": "duobaan",
+   "target": "多巴胺"
+  },
+  {
+   "input": "murong",
+   "target": "慕容"
+  },
+  {
+   "input": "shijisn",
+   "target": "时间"
+  },
+  {
+   "input": "kaidji",
+   "target": "开始"
+  },
+  {
+   "input": "kaoxon",
+   "target": "开心"
+  },
+  {
+   "input": "dianmso",
+   "target": "电脑"
+  },
+  {
+   "input": "shuijisp",
+   "target": "睡觉"
+  },
+  {
+   "input": "yuelisng",
+   "target": "月亮"
+  },
+  {
+   "input": "husho",
+   "target": "护士"
+  },
+  {
+   "input": "shenzhrn",
+   "target": "深圳"
+  },
+  {
+   "input": "gaotir",
+   "target": "高铁"
+  },
+  {
+   "input": "putsp",
+   "target": "葡萄"
+  },
+  {
+   "input": "shijin",
+   "target": "时间"
+  },
+  {
+   "input": "zhida",
+   "target": "知道"
+  },
+  {
+   "input": "ruanjia",
+   "target": "软件"
+  },
+  {
+   "input": "zhonggu",
+   "target": "中国"
+  },
+  {
+   "input": "woomen",
+   "target": "我们"
+  },
+  {
+   "input": "jiejjue",
+   "target": "解决"
+  },
+  {
+   "input": "shujju",
+   "target": "数据"
+  },
+  {
+   "input": "beijjing",
+   "target": "北京"
+  },
+  {
+   "input": "zhemedip",
+   "target": "这么多"
+  },
+  {
+   "input": "mubisp",
+   "target": "目标"
+  },
+  {
+   "input": "womne",
+   "target": "我们"
+  },
+  {
+   "input": "jeishu",
+   "target": "结束"
+  },
+  {
+   "input": "nangou",
+   "target": "难过"
+  },
+  {
+   "input": "raunjian",
+   "target": "软件"
+  },
+  {
+   "input": "shnagban",
+   "target": "上班"
+  },
+  {
+   "input": "yeuliang",
+   "target": "月亮"
+  },
+  {
+   "input": "yihseng",
+   "target": "医生"
+  },
+  {
+   "input": "gaungzhou",
+   "target": "广州"
+  },
+  {
+   "input": "gaotei",
+   "target": "高铁"
+  },
+  {
+   "input": "jzui",
+   "target": "橘子"
+  },
+  {
+   "input": "shbiia",
+   "target": "失败"
+  },
+  {
+   "input": "huyii",
+   "target": "会议"
+  },
+  {
+   "input": "xaiohsou",
+   "target": "销售"
+  },
+  {
+   "input": "kcuun",
+   "target": "库存"
+  },
+  {
+   "input": "tioazi",
+   "target": "投资"
+  },
+  {
+   "input": "zhlaio",
+   "target": "治疗"
+  },
+  {
+   "input": "dnagoyou",
+   "target": "导游"
+  },
+  {
+   "input": "pignlun",
+   "target": "评论"
+  },
+  {
+   "input": "damia",
+   "target": "代码"
+  },
+  {
+   "input": "beifne",
+   "target": "备份"
+  },
+  {
+   "input": "cifan",
+   "target": "吃饭"
+  },
+  {
+   "input": "shiji",
+   "target": "司机"
+  },
+  {
+   "input": "laodai",
+   "target": "脑袋"
+  },
+  {
+   "input": "nvyu",
+   "target": "绿玉"
+  },
+  {
+   "input": "funan",
+   "target": "湖南"
+  },
+  {
+   "input": "xinfu",
+   "target": "幸福"
+  },
+  {
+   "input": "mengkou",
+   "target": "门口"
+  },
+  {
+   "input": "fanganan",
+   "target": "方案"
+  },
+  {
+   "input": "longyi",
+   "target": "容易"
+  },
+  {
+   "input": "sunli",
+   "target": "顺利"
+  },
+  {
+   "input": "zici",
+   "target": "支持"
+  },
+  {
+   "input": "xinyong",
+   "target": "信用"
+  },
+  {
+   "input": "zisi",
+   "target": "知识"
+  },
+  {
+   "input": "binren",
+   "target": "病人"
+  },
+  {
+   "input": "wenfa",
+   "target": "文化"
+  },
+  {
+   "input": "seyinn",
+   "target": "摄影"
+  },
+  {
+   "input": "qifou",
+   "target": "气候"
+  },
+  {
+   "input": "kaifan",
+   "target": "开放"
+  },
+  {
+   "input": "aiqin",
+   "target": "爱情"
+  },
+  {
+   "input": "jiazhi",
+   "target": "价值"
+  },
+  {
+   "input": "pingan",
+   "target": "平安"
+  },
+  {
+   "input": "fanan",
+   "target": "翻案"
+  },
+  {
+   "input": "huaiyi",
+   "target": "怀疑"
+  },
+  {
+   "input": "yiyuan",
+   "target": "医院"
+  },
+  {
+   "input": "yunjisuanpingtai",
+   "target": "云计算平台"
+  },
+  {
+   "input": "keyipianyidianma",
+   "target": "可以便宜点吗"
+  },
+  {
+   "input": "mingtianjianmainliao",
+   "target": "明天见面聊"
+  },
+  {
+   "input": "mingtianshangwuchuchai",
+   "target": "明天上午出差"
+  },
+  {
+   "input": "jintianwanshangyaojiabsn",
+   "target": "今天晚上要加班"
+  },
+  {
+   "input": "shenghuozhiliang",
+   "target": "生活质量"
+  },
+  {
+   "input": "yonghutiyan",
+   "target": "用户体验"
+  },
+  {
+   "input": "xiangmuguanil",
+   "target": "项目管理"
+  },
+  {
+   "input": "chuangzaoli",
+   "target": "创造力"
+  },
+  {
+   "input": "xinlipingheng",
+   "target": "心理平衡"
+  },
+  {
+   "input": "yidongzhifupingtai",
+   "target": "移动支付平台"
+  },
+  {
+   "input": "kuajingdianshsng",
+   "target": "跨境电商"
+  },
+  {
+   "input": "xinniankuaile",
+   "target": "新年快乐"
+  },
+  {
+   "input": "suibianba",
+   "target": "随便吧"
+  },
+  {
+   "input": "youkongyiqichifan",
+   "target": "有空一起吃饭"
+  },
+  {
+   "input": "feiyongshiduoshao",
+   "target": "费用是多少"
+  },
+  {
+   "input": "tishici",
+   "target": "提示词"
+  },
+  {
+   "input": "saunli",
+   "target": "算力"
+  },
+  {
+   "input": "shnagxiawen",
+   "target": "上下文"
+  },
+  {
+   "input": "jiemaqi",
+   "target": "解码器"
+  },
+  {
+   "input": "bandaoti",
+   "target": "半导体"
+  },
+  {
+   "input": "qianduan",
+   "target": "前端"
+  },
+  {
+   "input": "liangzijisuan",
+   "target": "量子计算"
+  },
+  {
+   "input": "neijuan",
+   "target": "内卷"
+  },
+  {
+   "input": "daka",
+   "target": "打卡"
+  },
+  {
+   "input": "dazi",
+   "target": "搭子"
+  },
+  {
+   "input": "quanzhou",
+   "target": "泉州"
+  },
+  {
+   "input": "suzhou",
+   "target": "宿州"
+  },
+  {
+   "input": "nanyang",
+   "target": "南阳"
+  },
+  {
+   "input": "aletai",
+   "target": "阿勒泰"
+  },
+  {
+   "input": "ouyang",
+   "target": "欧阳"
+  },
+  {
+   "input": "ximen",
+   "target": "西门"
+  },
+  {
+   "input": "qiu",
+   "target": "仇"
+  },
+  {
+   "input": "zhangsanfeng",
+   "target": "张三丰"
+  },
+  {
+   "input": "wanganshi",
+   "target": "王安石"
+  },
+  {
+   "input": "fuxinghao",
+   "target": "复兴号"
+  }
+ ],
+ "clean": [
+  {
+   "input": "jiushi",
+   "target": "就是"
+  },
+  {
+   "input": "danshi",
+   "target": "但是"
+  },
+  {
+   "input": "yinwei",
+   "target": "因为"
+  },
+  {
+   "input": "haishi",
+   "target": "还是"
+  },
+  {
+   "input": "doushi",
+   "target": "都是"
+  },
+  {
+   "input": "meiyou",
+   "target": "没有"
+  },
+  {
+   "input": "huozhe",
+   "target": "或者"
+  },
+  {
+   "input": "henduo",
+   "target": "很多"
+  },
+  {
+   "input": "zhezhong",
+   "target": "这种"
+  },
+  {
+   "input": "ranhou",
+   "target": "然后"
+  },
+  {
+   "input": "xianzai",
+   "target": "现在"
+  },
+  {
+   "input": "zhexie",
+   "target": "这些"
+  },
+  {
+   "input": "zhihou",
+   "target": "之后"
+  },
+  {
+   "input": "haiyou",
+   "target": "还有"
+  },
+  {
+   "input": "zijide",
+   "target": "自己的"
+  },
+  {
+   "input": "gongsi",
+   "target": "公司"
+  },
+  {
+   "input": "zuihou",
+   "target": "最后"
+  },
+  {
+   "input": "yijing",
+   "target": "已经"
+  },
+  {
+   "input": "xuanze",
+   "target": "选择"
+  },
+  {
+   "input": "tongguo",
+   "target": "通过"
+  },
+  {
+   "input": "suiran",
+   "target": "虽然"
+  },
+  {
+   "input": "kaishi",
+   "target": "开始"
+  },
+  {
+   "input": "keneng",
+   "target": "可能"
+  },
+  {
+   "input": "jinxing",
+   "target": "进行"
+  },
+  {
+   "input": "dangran",
+   "target": "当然"
+  },
+  {
+   "input": "shijian",
+   "target": "时间"
+  },
+  {
+   "input": "zuowei",
+   "target": "作为"
+  },
+  {
+   "input": "yiyang",
+   "target": "一样"
+  },
+  {
+   "input": "zheshi",
+   "target": "这是"
+  },
+  {
+   "input": "zhijie",
+   "target": "直接"
+  },
+  {
+   "input": "gongzuo",
+   "target": "工作"
+  },
+  {
+   "input": "chanpin",
+   "target": "产品"
+  },
+  {
+   "input": "shenzhi",
+   "target": "甚至"
+  },
+  {
+   "input": "laishuo",
+   "target": "来说"
+  },
+  {
+   "input": "zhende",
+   "target": "真的"
+  },
+  {
+   "input": "zhiyou",
+   "target": "只有"
+  },
+  {
+   "input": "bijiao",
+   "target": "比较"
+  },
+  {
+   "input": "neirong",
+   "target": "内容"
+  },
+  {
+   "input": "zhuanye",
+   "target": "专业"
+  },
+  {
+   "input": "zhiqian",
+   "target": "之前"
+  },
+  {
+   "input": "zheyang",
+   "target": "这样"
+  },
+  {
+   "input": "shiyong",
+   "target": "使用"
+  },
+  {
+   "input": "zhishi",
+   "target": "只是"
+  },
+  {
+   "input": "zhongguo",
+   "target": "中国"
+  },
+  {
+   "input": "tongshi",
+   "target": "同时"
+  },
+  {
+   "input": "gezhong",
+   "target": "各种"
+  },
+  {
+   "input": "kandao",
+   "target": "看到"
+  },
+  {
+   "input": "laoshi",
+   "target": "老是"
+  },
+  {
+   "input": "jieguo",
+   "target": "结果"
+  },
+  {
+   "input": "houlai",
+   "target": "后来"
+  },
+  {
+   "input": "faxian",
+   "target": "发现"
+  },
+  {
+   "input": "dangshi",
+   "target": "当时"
+  },
+  {
+   "input": "nengli",
+   "target": "能力"
+  },
+  {
+   "input": "yishang",
+   "target": "以上"
+  },
+  {
+   "input": "nenggou",
+   "target": "能够"
+  },
+  {
+   "input": "dongxi",
+   "target": "东西"
+  },
+  {
+   "input": "zheyangde",
+   "target": "这样的"
+  },
+  {
+   "input": "fangshi",
+   "target": "方式"
+  },
+  {
+   "input": "zhongde",
+   "target": "中的"
+  },
+  {
+   "input": "limian",
+   "target": "里面"
+  }
+ ]
+}

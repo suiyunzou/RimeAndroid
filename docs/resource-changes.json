@@ -1,0 +1,118 @@
+{
+  "description": "Explicit changes to the immutable Trime 3.3.13 import receipt. Hashes describe Git blobs; see RESOURCE_RECEIPTS.md.",
+  "overrides": {
+    "app/prebuilt/arm64-v8a/librime_jni.so": {
+      "original_sha256": "46d348441416a6cc51a7a3ed2f123d68af358d761df28d70ba9bbac407e015a2",
+      "status": "modified",
+      "sha256": "110757f7ae98f267fba8790b5db8347164fa3c5e552a1e8da72af3955edaf835",
+      "reason": "2026-11-25: rebuild the pinned sources with the rime_liyu native plugin, which replaces the shipped Lua pipeline; the same day a follow-up build made the complete-parse dropped-letter repair reachable and enabled the `fuzz/` tolerance the schema already declares, and a second follow-up added the candidate-ordering gates (P1-A: a cross-syllable short_correction replacement no longer leads a reading the engine already has; P1-B: fuzzy-only matches no longer take a slot ahead of an exact spelling). Sizes, digests and the component inventory are recorded in app/prebuilt/build-receipt.json. 2026-11-26: the candidate collection moved into an SoA pool (32 B data column + 8 B feature-mask/ordinal column + 1 B bucket column) with three buckets and last-wins folding, scoring moved to a compile-time 12-dimension linear model, and the Android side now reads a whole candidate page through one zero-copy direct ByteBuffer (getRimeCandidateStream / getRimeSnapshot, 48 JNI exports). 2026-11-29: rebuilt again with the character-trigram composite grammar for the poet beam (cmake/LiyuPoetGrammar.cmake scopes the lookup to the smart_corrector preset) and with the char_grammar filter rewritten so row 1 stays with the exact channel and one repair sentence may only take row 2 behind a char_grammar/repair_margin gate. 2026-12-01: rebuild for the smart-corrector 12/4 delivery package - the arm64-v8a library caught up with the shared liyu_plugin sources the x86_64 build already carried (character-model filter, strict local repair translator, syllable lattice); the x86_64 bytes are unchanged by that rebuild. 2026-12-01 预算阶梯与第 2 位选行（abbrev/edit 回收） 2026-12-02: S5 touch evidence; the syllable lattice gained the optional touch term that only reorders variants inside one geometric cost band, and the pinyin batch processor publishes it on its own `strict_repair_touch` property, leaving `strict_repair_hints` untouched. Same day, a second build restored the character-trigram composite grammar (`liyu_beam_char_grammar` + `cmake/LiyuPoetGrammar.cmake`): deleting it had been justified as dead weight, but a controlled A/B on one APK changing only `grammar/delta_weight` (0.0 vs 0.9) moved 2084 of 2200 menus and 394 of 1100 measured first rows, so the model is load-bearing inside the poet beam. `grammar/delta_weight` is now 0.9 in the shipped schema instead of living in a device-side `wanxiang.custom.yaml` patch; the vendored librime tree therefore differs from the pinned revision in `poet.h`/`poet.cc`/`script_translator.cc` plus the `jump_pos` fix in `corrector.cc`, and in nothing else. A later build the same day deleted the never-mounted `liyu_sentence_model` filter (zero references in app/src; 2200/2200 menus unchanged), taking the registered component count 14 -> 13. 2026-12-02 本地化准入（locality gate）: a correction may only rewrite a key to a key the same finger reaches - `PinyinSyllables::IsLocalReading` forbids a non-8-neighbour substitution, applied at `liyu_neighbor_correction` and at the `liyu_strict_local_repair` variant list; insertions, deletions and transpositions keep their price, so a truncated reading still passes. Both ABI bytes changed. 2026-12-04: V1.0.6 rebuild with two strictly equivalent cuts in the shipped plugin - `liyu_neighbor_correction` bounds its LCS test with an O(len) per-letter frequency upper bound before running the O(len^2) DP, and `PinyinSyllables::IsLocalReading` stops once two consecutive DP rows exceed the repair budget (the transposition step reaches back two rows, so one row alone proves nothing). On the 330-row long-sentence corpus the per-string mean fell 842.1 -> 750.0 ms and the worst case 7610.7 -> 6577.1 ms while all 330 candidate menus stayed byte-identical: 1.123x mean / 1.157x worst case with no behaviour change. The orphan `shared/lua/clean_short_correction_index.bin` (2,348,148 B) was removed with it - no shipped schema mounts a Lua component and no native reader of that index remains, so the package lost 1.01 MB with no functional change. 2026-12-06: 修复数字记忆 JNI 桥（listNumberMemory 改宽松 UTF-8 转换，防 NewStringUTF abort 整个输入法进程）与 number_memory 存储按字节截断（改按 UTF-8 字符边界截断）；双 ABI 重编，回执与 replacements 同步。悬浮键盘零 inset 契约修正为空 inset 框（见 docs/specs/landscape-ime-geometry.md §四），无需原生变更的 Kotlin 修复同批交付。 2026-12-08: 本地规则接上原生 translator —— 新增 liyu_local_rules 三件（translator / processor / segmentor）：读 clean_local_rules.tsv 的 shortcut 行与 clean_email_domains.txt 的域名，@ 由 processor 推进组合区、segmentor 保持整段，候选 comment 标「规则」/「邮箱」；公开词包从「只能下载」改为真正参与候选（local_dictionary_translator 扫描 smart_packs/*.tsv 并与 smart_imported.tsv 合并，按文件名+字节数+mtime 重载）；UserDictManager 新增 removeUserDict（JNI 导出 54 -> 55），自动学习页可清空单本 userdb。双 ABI 重编，回执与 replacements 同步。",
+      "reason_history": []
+    },
+    "app/src/main/assets/shared/default.yaml": {
+      "original_sha256": "dd55653a991f9418eb425ee2112666f82e3e753c5ce3ed5702dd243041a45382",
+      "status": "modified",
+      "sha256": "924ad0fa4d02f576588ee23136e31210cb3b1ca4a1982cd0e72470f380eb8b8a",
+      "reason": "2026-11-16: the fresh-install default list includes Wanxiang full pinyin, optional Wanxiang Flypy, their dependencies and stroke; existing user custom lists are preserved. 2026-12-04: 新增 number_memory 原生组件（数字串记忆存储、数字键 processor、前缀补全 translator），schema 挂载 liyu_number_memory 与 number_memory 开关；双 ABI 重编，build-receipt 的 size/sha256/jniExports 同步。"
+    },
+    "app/src/main/assets/shared/luna_pinyin.dict.yaml": {
+      "original_sha256": "270b0c6879436d7b0b606aa684507ea7e173c62b6d5df3966804637872d520fd",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/luna_pinyin.schema.yaml": {
+      "original_sha256": "df48caa2901ca04d79978af926c79b118b3e6e5b5cf97b9d8c9b9d67d748a744",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/luna_pinyin_fluency.schema.yaml": {
+      "original_sha256": "e616957b46d0b920c93937db67711c6aa3dd23a7249f8e22d79676bebedb4bc2",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/luna_pinyin_simp.schema.yaml": {
+      "original_sha256": "82d9a2b44fa207d4d49416d16af5d2fcab6b1604f4083c384372360c824ea919",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/luna_pinyin_tw.schema.yaml": {
+      "original_sha256": "a65ae62280bd907df84309c05df7ba27ac8fcaa88933bde5d969c4a4634875f4",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/luna_quanpin.schema.yaml": {
+      "original_sha256": "1d2bc8f0a62179f149f6449185ed787f761e8f53c304e5e11a78461b9a8d7999",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/opencc/s2t.json": {
+      "original_sha256": "a188392af5ca23e1d602c5a93651f1d852fccdaa24c2b29abed7a0c8ac359048",
+      "status": "modified",
+      "sha256": "d66fef768c143cc32d03d67c7237152b31ce1456b6a93bb4f03d311327bbe42e",
+      "reason": "e5159a4: remove a reference to the unpackaged STPhrases_GeneratedFromRegionalPhrases dictionary."
+    },
+    "app/src/main/assets/shared/pinyin.yaml": {
+      "original_sha256": "22915339d6505d8911edd929b055145235eb4f66ee6d4dbdedb832e31be40c35",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/wanxiang.schema.yaml",
+        "app/src/main/assets/shared/wanxiang.dict.yaml"
+      ],
+      "reason": "4d8cbc7: retire Luna Pinyin and its presets after adopting Wanxiang."
+    },
+    "app/src/main/assets/shared/stroke.schema.yaml": {
+      "original_sha256": "6f0bb7aec4eb243011c3958b891d6a719553847a93f20bf7fa820b9185525aa3",
+      "status": "modified",
+      "sha256": "69f648a57824f9b68830345b4131fc2a23d1cbdabd983aab014fa61323bba6b0",
+      "reason": "4d8cbc7: reverse lookup uses Wanxiang instead of the retired Luna dictionary."
+    },
+    "app/src/main/assets/shared/tongwenfeng.trime.yaml": {
+      "original_sha256": "71c8aa73740d268e674c4f6a8242be1d1c5f191593a4c7401e1e3b4ffa4518e6",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/liyu-reference.trime.yaml"
+      ],
+      "reason": "2089a50: remove unused stock themes; the application ships the maintained reference theme."
+    },
+    "app/src/main/assets/shared/trime.yaml": {
+      "original_sha256": "44d29a6ace16ca9f59b3d6bc32b457a8ce41f8b080d94fdbe67e8d89900983f6",
+      "status": "removed",
+      "replaced_by": [
+        "app/src/main/assets/shared/liyu-reference.trime.yaml"
+      ],
+      "reason": "2089a50: remove unused stock themes; the application ships the maintained reference theme."
+    }
+  },
+  "replacements": {
+    "app/prebuilt/arm64-v8a/librime_jni.so": "110757f7ae98f267fba8790b5db8347164fa3c5e552a1e8da72af3955edaf835",
+    "app/prebuilt/x86_64/librime_jni.so": "d50154016b7b3f5cb31fd4c839f4b630b87b0ddf65bc806b266819e3c69a7b4c",
+    "app/src/main/assets/shared/wanxiang.schema.yaml": "17f30551f6c45f6c0586da8ca2d65c9390018809341b24171043d2e24fc3da4e",
+    "app/src/main/assets/shared/wanxiang_exact.schema.yaml": "11dc9038b96863f0e22f2f86d39dd3ed1d71694707368ed9445f7cbd8d9ea1e9",
+    "app/src/main/assets/shared/wanxiang_pinyin.schema.yaml": "9792538bef80194bc6501025d09f2a86372b0b9b0c991519240e505ee7e94aa0",
+    "app/src/main/assets/shared/wanxiang.dict.yaml": "155dd90fb96d701729d168a1a2be4811d88fa981f331c76aecef30cd6654ff8e",
+    "app/src/main/assets/shared/liyu-reference.trime.yaml": "26b40293de60114ef8f8ee611d76eba368a82e119f4f3f9331864a9f2d92e963"
+  }
+}
