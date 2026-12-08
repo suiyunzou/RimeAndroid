@@ -85,6 +85,12 @@
 之后又新增了多轮沙盒）。结项后按第 1 节「验收后清理」处理：需复算的 `raw/` 证据先移入备份根并在上表登记一行，再删目录。
 文档引用 `scratch/` 路径时，按第 4 节规则 4、5 注明归档位置。
 
+**2026-12-08 回收后只剩一个沙盒**：`20261130-grammar-beam/`（35.4 MB，含不可重跑的设备端探针录制，
+保留理由见下方归档索引）。同期删除的 5 个沙盒（悬浮缺陷排查、代理文本审计、上一轮 UI 收尾、会话恢复、
+文档归档台账）已结项、结论已晋升、`raw/` 无不可再生数据，合计约 101.6 MB；删除时逐目录
+`Remove-Item -LiteralPath` 并复核 `Test-Path` 为 `False`。`scratch/CLEANUP-INVENTORY.md` 是 2026-12-05
+针对旧 42 个目录的一次性台账，已随本轮清理删除。
+
 仍在使用的定点：长句纠错验收的五条不变式台账与运行器原迁入
 `reports/longsentence-correction-20261128/evidence/acceptance/`（该目录已随研究记录删除），[`ROADMAP.md`](ROADMAP.md) 第 3 节直接指向它，不再引用 `scratch/`。
 
@@ -102,7 +108,7 @@
 | --- | --- |
 | 迁入仓库（后于 2026-12-08 随研究记录删除） | `scratch/20261206-phone-v111/raw/` 的 5 张微信横屏截图 + 1 张本机悬浮缺陷图 → 原 `docs/reports/landscape-wetype-20261206/evidence/`（各带 `.spec.json` 记原始路径与 SHA-256），结论写成同目录 `REPORT.md`；现行结论见 [`specs/landscape-ime-geometry.md`](specs/landscape-ime-geometry.md) |
 | 外部备份 | **本轮无**。本机 `RIMEANDROID_LOCAL_ROOT` 未设置（不可写），按第 1 节补充约定 1，需长期保留的证据只留仓库内报告目录 |
-| 删除 | 见下方名单；逐项清单（路径 + 文件数 + 大小 + 删后复核表）在执行时留在本机沙盒 `scratch/20261206-docs-archive/inventory.md`（该沙盒未提交，`scratch/` 被 gitignore 屏蔽） |
+| 删除 | 见下方名单；逐项清单（路径 + 文件数 + 大小 + 删后复核表）在执行时留在本机沙盒 `scratch/20261206-docs-archive/inventory.md`（该沙盒未提交，`scratch/` 被 gitignore 屏蔽，已于 2026-12-08 连同其余 4 个沙盒一并删除） |
 | 保留（当时 8 个，被现行文档引用） | `20261128-longsentence-correction`、`20261130-eval-scale`、`20261130-restore-beam`、`20261130-grammar-beam`、`20261130-model-parity`、`20261130-acceptance`、`20261203-ime-brainstorm`、`20261204-doc-audit`（合计 1836 文件 / 1287.6 MB）；按「先移出被引用的 findings/manifest，再删」的顺序处理，见下一节 |
 
 删除名单（39）：长句纠错与诗人搜索实验 16 个、错码实验 1 个、文档与界面收尾 9 个、版本验收过程物 6 个，
