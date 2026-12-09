@@ -58,6 +58,8 @@ type EnglishRow =
   - 高亮行没被改写、高亮未知（`-1`）、列表刷新中或组合已变 → 返回 `null`，空格照旧
     `processKey`，**无组合时的空格上屏、shift+空格、符号/数字页的空格等语义逐位不变**。
   - 判定抽成纯函数 `EnglishWordCandidates.spaceCommitText`，由 JVM 单测覆盖三种分支。
+- 物理键盘空格走 `forwardKeyEvent`，用的是同一个判定（只拦按下、无修饰、组合中的一个
+  `KEYCODE_SPACE`），所以外接键盘与软键盘提交同一段文字。
 
 
 ## 数据来源
