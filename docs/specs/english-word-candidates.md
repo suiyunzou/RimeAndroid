@@ -50,8 +50,15 @@ type EnglishRow =
   与符号行的 `commitPanelText` 不同：后者在 prepare 阶段会 `commitComposition()`，那会把
   引擎当前高亮的中文候选先写进编辑器（`chatgpt` 变成「查推广平台ChatGPT」）。
 - 一次提交整条候选，不残留拼音、不重复上屏。
-- **边界**：空格提交的仍是引擎高亮行。原生大写混排按输入原样还原，客户端不改引擎文本，
-  所以大小写归一行只保证「点选提交的是条上看到的写法」。
+- **空格与点选提交同一段文字**。大小写归一行顶替的是引擎行（同一位置、同一宽度），
+  若空格照旧交给引擎，就会出现「看到 `MacBook`、上屏 `MACBOOK`」。按键层在
+  `KEYCODE_SPACE`（无修饰、组合中）时先问一次 `spaceCommitCorrection()`：
+  - 高亮行**被改写**且这一帧仍成立（`CandidateContext.isCurrentPage()` 为真、组合对象与
+    方案未变）→ 走与点选相同的 `commitTextDroppingComposition(改写文本)`，空格不再进引擎；
+  - 高亮行没被改写、高亮未知（`-1`）、列表刷新中或组合已变 → 返回 `null`，空格照旧
+    `processKey`，**无组合时的空格上屏、shift+空格、符号/数字页的空格等语义逐位不变**。
+  - 判定抽成纯函数 `EnglishWordCandidates.spaceCommitText`，由 JVM 单测覆盖三种分支。
+
 
 ## 数据来源
 

@@ -759,6 +759,19 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         Timber.d("handleKey: hook")
                         return@postEditorJob
                     }
+                    // 空格与点选必须提交同一段文字：高亮行被「大小写归一」顶替过时，
+                    // 显示的是 MacBook，就不能让引擎把 MACBOOK 写上屏。没有改写时
+                    // 返回 null，空格照旧走 processKey（无组合时的空格上屏等语义不变）。
+                    if (keyEventCode == KeyEvent.KEYCODE_SPACE && metaState == 0 && statusCached.isComposing) {
+                        val corrected = service.spaceCommitCorrection()
+                        if (corrected != null) {
+                            com.liyu.ime.smart.FastTypeTrace.log(
+                                "space commit corrected \"${corrected.take(12)}\"",
+                            )
+                            service.commitTextDroppingComposition(corrected)
+                            return@postEditorJob
+                        }
+                    }
                     if (processKey(value, modifiers)) {
                         Timber.d("handleKey: processKey")
                         return@postEditorJob

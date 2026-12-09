@@ -179,6 +179,22 @@ object EnglishWordCandidates {
         return (builder ?: return null).append(text, copied, text.length).toString()
     }
 
+    /**
+     * 空格键的改写提交判定：**高亮行被大小写归一顶替过、且这一帧仍是屏幕上的那一帧**
+     * 时才把改写文本交回调用方；否则返回 `null`，空格照旧交给引擎。
+     *
+     * 抽成纯函数是为了让「哪些情况走改写、哪些情况保持原语义」可被 JVM 单测覆盖：
+     *
+     * * [highlighted] 是引擎当前高亮下标（空格本来会提交的那一行），不是显示位置；
+     * * [frameCurrent] 由调用方用 `CandidateContext.isCurrentPage()` 与组合一致性算出来，
+     *   列表刷新中/高亮未定时为 `false`，此时宁可退回引擎，也不提交没看到的文本。
+     */
+    fun spaceCommitText(
+        highlighted: Int,
+        frameCurrent: Boolean,
+        corrected: (Int) -> String?,
+    ): String? = if (!frameCurrent || highlighted < 0) null else corrected(highlighted)
+
     /** 纯汉字（允许数字、空格、标点外的一个到多个 CJK 字符），长度 1–8。 */
     fun isPureChinese(text: String): Boolean {
         if (text.isEmpty() || text.length > 8) return false

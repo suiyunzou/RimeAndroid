@@ -121,6 +121,9 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
      */
     private var correctedItems: Map<Int, IndexedCandidate> = emptyMap()
 
+    /** [correctedItems] 产出时的那一帧；空格提交前用它确认屏幕与引擎没有错位。 */
+    private var correctionContext: CandidateContext? = null
+
     /** 是否已经用掉「首词最多等 [GENERIC_GRACE_MS]」的机会（每个视图一次）。 */
     private var genericGraceSpent = false
 
@@ -402,6 +405,7 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         // 的前缀，尾部为空，不可能命中英文词，所以顺序不影响结果，只影响可读性。
         recordMixedFrame(context, data.candidates)
         correctedItems = if (withSmart) englishCorrections(data.candidates) else emptyMap()
+        correctionContext = context
         smartItems = if (withSmart) smartCandidates(context) else emptyList()
         // Keep the engine from repeating a glyph the local rows already show; a
         // dropped duplicate still keeps its index (collect skips, does not shift).
@@ -533,6 +537,26 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
 
     /** 展开窗与分页源使用同一份字形快照。 */
     fun candidateGlyphs(): CandidateGlyphs = glyphs.current()
+
+    /**
+     * 空格键要提交的「大小写归一」文本；没有可改写的高亮行时返回 `null`。
+     *
+     * 大小写归一行顶上的是引擎行（同一位置、同一宽度），而空格提交的是引擎那条原文：
+     * 看到 `MacBook`、空格上屏 `MACBOOK` 就是回归。这里把这种情况交回调用方，由它走与
+     * 点选完全相同的 [com.liyu.ime.core.TrimeInputMethodService.commitTextDroppingComposition]。
+     *
+     * 只有**这一帧仍然成立**（屏幕上的还是这帧、组合与方案没变、高亮已知）时才给出文本；
+     * 列表刷新中或高亮未定时返回 `null`，空格回到改造前的引擎语义，绝不提交没看到的行。
+     */
+    fun spaceCommitCorrection(): String? {
+        val context = correctionContext ?: return null
+        if (correctedItems.isEmpty()) return null
+        val frameCurrent = context.isCurrentPage() &&
+            context.matches(rime.run { compositionCached }, rime.run { schemaCached }.schemaId)
+        return EnglishWordCandidates.spaceCommitText(adapter.highlightedIdx, frameCurrent) { index ->
+            correctedItems[index]?.directCommit
+        }
+    }
 
     /**
      * Symbol / current-time rows for this frame.

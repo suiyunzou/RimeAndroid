@@ -176,6 +176,24 @@ class EnglishWordCandidatesTest : FunSpec({
         frames.snapshot().shouldBeEmpty()
     }
 
+    test("空格改写提交：只有高亮行被改写且帧仍成立才交回改写文本") {
+        val corrected = mapOf(0 to "我给买MacBook", 2 to "GitHub仓库")
+        val lookup: (Int) -> String? = { corrected[it] }
+        EnglishWordCandidates.spaceCommitText(0, frameCurrent = true, lookup) shouldBe "我给买MacBook"
+        EnglishWordCandidates.spaceCommitText(2, frameCurrent = true, lookup) shouldBe "GitHub仓库"
+        // 高亮行没被改写（例如普通拼音候选）：空格必须回到引擎语义。
+        EnglishWordCandidates.spaceCommitText(1, frameCurrent = true, lookup).shouldBeNull()
+        // 列表刷新中 / 组合已变：宁可退回引擎，也不提交用户没看到的文本。
+        EnglishWordCandidates.spaceCommitText(0, frameCurrent = false, lookup).shouldBeNull()
+        // 高亮未知（-1）：不能按位置猜。
+        var asked = false
+        EnglishWordCandidates.spaceCommitText(-1, frameCurrent = true) {
+            asked = true
+            "x"
+        }.shouldBeNull()
+        asked shouldBe false
+    }
+
     test("真实资产：随包索引存在、可解析，并且与词典推出的条目一致") {
         val index = runCatching { englishIndexFile()?.readLines()?.asSequence() }.getOrNull()
             ?: return@test

@@ -1581,6 +1581,14 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         inputView?.voiceUi?.toggle()
     }
 
+    /**
+     * 空格键要提交的「大小写归一」文本；没有可改写的高亮行、或这一帧已失效时返回 `null`。
+     *
+     * 按键层拿到非 `null` 就走 [commitTextDroppingComposition]，让空格与点选提交同一段
+     * 文字（见 `docs/specs/english-word-candidates.md`「提交」一节）。
+     */
+    fun spaceCommitCorrection(): String? = inputView?.spaceCommitCorrection()
+
     private fun commitTextWithResult(text: String): Boolean {
         val ic = currentInputConnection ?: return false
         com.liyu.ime.smart.FluencyMetrics.noteCommit()
