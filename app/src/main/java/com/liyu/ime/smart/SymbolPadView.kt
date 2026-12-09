@@ -152,7 +152,7 @@ class SymbolPadView(context: Context) : View(context) {
             controlInk = themeColor("off_key_text_color", FALLBACK_OFF_INK),
             density = density,
             scaledDensity = resources.displayMetrics.scaledDensity,
-            spaceLabel = SpaceKeyLabel.script(),
+            spaceLabel = "空格",
             enterLabel = enterLabel,
         )
     }
