@@ -16,6 +16,7 @@ import com.google.android.flexbox.JustifyContent
 import com.liyu.ime.candidates.CandidateViewHolder
 import com.liyu.ime.candidates.unrolled.PagingCandidateViewAdapter
 import com.liyu.ime.candidates.unrolled.UnrolledCandidateLayout
+import com.liyu.ime.candidates.unrolled.UnrolledCandidateSpacing
 import com.liyu.ime.candidates.unrolled.decoration.FlexboxHorizontalDecoration
 import com.liyu.ime.window.BoardWindow
 import org.kodein.di.DI
@@ -39,7 +40,13 @@ class FlexboxUnrolledCandidateWindow(di: DI) : BaseUnrolledCandidateWindow(di) {
                     layoutParams =
                         FlexboxLayoutManager
                             .LayoutParams(wrapContent, itemHeight)
-                            .apply { flexGrow = 1f; flexShrink = 0f }
+                            .apply {
+                                // 条目按**自然宽度**排：`flexGrow` 会把一行等分成若干格，
+                                // 短候选（如 `@gmail.com`）后面就被拖出一大片空白。
+                                // `flexShrink = 0` 保留：挤压会把长候选压窄、被自动缩放糊掉。
+                                flexGrow = 0f
+                                flexShrink = 0f
+                            }
                 }
             }
 
@@ -56,16 +63,28 @@ class FlexboxUnrolledCandidateWindow(di: DI) : BaseUnrolledCandidateWindow(di) {
     override val layoutManager by lazy {
         FlexboxLayoutManager(context).apply {
             flexWrap = FlexWrap.WRAP
-            justifyContent = JustifyContent.SPACE_AROUND
+            // 左对齐：不再平摊行内空白，也不再让单条目行居中（末行只有一枚候选时
+            // `SPACE_AROUND` 会把它推到面板中央）。
+            justifyContent = JustifyContent.FLEX_START
             alignItems = AlignItems.FLEX_START
         }
     }
+
+    /**
+     * 相邻候选之间的格间距（px）。
+     *
+     * 每枚候选自己已经带 `2 × candidate_padding` 的左右内边距；这里只把两者相加后
+     * 补足到 [UnrolledCandidateSpacing.MIN_ITEM_GAP_DP]——即竖屏紧凑候选条的正文间距，
+     * 展开窗与横条观感一致。主题把 `candidate_padding` 调小（缺省就是 0）时条目也不会粘住。
+     */
+    private val itemGap: Int
+        get() = context.dp(UnrolledCandidateSpacing.extraGapDp(theme.style.candidatePadding))
 
     override fun onCreateCandidateLayout(): UnrolledCandidateLayout = UnrolledCandidateLayout(context, scope).apply {
         recyclerView.apply {
             adapter = this@FlexboxUnrolledCandidateWindow.adapter
             layoutManager = this@FlexboxUnrolledCandidateWindow.layoutManager
-            addItemDecoration(FlexboxHorizontalDecoration(separatorDrawable))
+            addItemDecoration(FlexboxHorizontalDecoration(separatorDrawable, itemGap))
         }
     }
 }
