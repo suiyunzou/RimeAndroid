@@ -42,7 +42,7 @@ class CandidateUi(
     val unrollButton =
         ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, scope).apply {
             visibility = View.INVISIBLE
-            // 竖屏候选条右端的展开/收起箭头：图标容器钉到 38 dp（4 dp 内边距 → 30 dp 绘制、
+            // 竖屏候选条右端的展开/收起箭头：图标容器钉到 39 dp（4 dp 内边距 → 31 dp 绘制、
             // 可视 V 形约 15 × 9 dp）。不钉住时它跟随栏高被压到 ~17 dp，可视只有 8.7 × 5.7 dp。
             // 只作用于这一枚按钮，ToolButton 的共用默认值不变。
             setIconExtentDp(UNROLL_ICON_EXTENT_DP)
