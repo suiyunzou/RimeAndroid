@@ -215,6 +215,63 @@ class CandidatePolicyTest : FunSpec({
         ) shouldBe emptyList()
     }
 
+    test("D 空内容判定：空串、空白、零宽与格式字符、独立组合记号都算画不出来") {
+        listOf(
+            "",
+            " ",
+            "\u3000", // 全角空格
+            "\u200b", // 零宽空格
+            "\u200d", // ZWJ
+            "\ufe0f", // 变体选择符
+            "\u00ad", // 软连字符
+            "\u0301", // 独立组合尖音符
+            "\u200d\ufe0f\u3000",
+        ).forEach { text ->
+            CandidatePolicy.hasVisibleText(text) shouldBe false
+        }
+    }
+
+    test("D 空内容判定：只要有一个可画字符就算有内容") {
+        listOf("我", "a", "1", "+", "😀", "我\u200d", "wo", "C++", "12:34", "℃").forEach { text ->
+            CandidatePolicy.hasVisibleText(text) shouldBe true
+        }
+    }
+
+    test("D 空内容行不进显示列表，引擎下标不前移") {
+        val items = listOf(row("窝", 0), row("", 1), row("我气", 2), row(" ", 3), row("窝气", 4))
+        val applied = CandidatePolicy.apply(items, CandidatePolicy.Rules.NONE, glyphs)
+        texts(applied) shouldContainExactly listOf("窝", "我气", "窝气")
+        indexes(applied) shouldContainExactly listOf(0, 2, 4)
+    }
+
+    test("D 全是空内容行时返回空列表，不被「整屏过滤兜底」放回空白") {
+        val items = listOf(row("", 0), row("\u200b", 1), row(" ", 2))
+        val applied = CandidatePolicy.apply(
+            items,
+            CandidatePolicy.Rules(chineseMode = true, simplified = true, rareDemotion = true),
+            glyphs,
+        )
+        applied shouldBe emptyList()
+    }
+
+    test("D 空内容行即使被引擎高亮也不显示（空格提交仍按引擎下标）") {
+        val items = listOf(row("窝", 0), row("\u200b", 1), row("我气", 2))
+        val applied = CandidatePolicy.apply(
+            items,
+            CandidatePolicy.Rules(chineseMode = true, simplified = false, rareDemotion = false),
+            glyphs,
+            highlightedIndex = 1,
+        )
+        texts(applied) shouldContainExactly listOf("窝", "我气")
+        indexes(applied) shouldContainExactly listOf(0, 2)
+    }
+
+    test("D 没有空内容行时保持原列表实例（规则全关路径不复制）") {
+        val items = listOf(row("窝", 0), row("我气", 1))
+        CandidatePolicy.apply(items, CandidatePolicy.Rules.NONE, glyphs)
+            .shouldBeSameInstanceAs(items)
+    }
+
     test("过滤不丢引擎下标：collect 传入的 start 仍决定 index") {
         val context = CandidateContext(CompositionProto(preedit = "wo"), "wanxiang")
         val collected = CandidateDeduplicator.collect(

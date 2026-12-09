@@ -12,6 +12,8 @@ package com.liyu.ime.candidates
  * （[unrolled.CandidatesPagingSource]）都能按下标继续取候选。
  *
  * 执行顺序固定：
+ * 0. 剔除空内容行 —— 文本里没有任何可画字形（[hasVisibleText]）的候选只会占出一格
+ *    空白，直接不进显示列表。
  * 1. 过滤 —— 中文输入下的纯拉丁候选（[Rules.chineseMode]）、简体方案下的
  *    繁体候选（[Rules.simplified]）。
  * 2. 生僻字后置 —— [Rules.rareDemotion]，稳定分区：常用在前、生僻在后，
@@ -84,16 +86,57 @@ object CandidatePolicy {
         highlightedIndex: Int = -1,
     ): List<IndexedCandidate> {
         if (items.isEmpty()) return items
+        // 先剔掉**没有任何可画内容**的候选（空串、纯空白、零宽/格式字符、独立组合记号）：
+        // 它们在条上只会占出一格空白（宽度退到 `minimumWidth`），既点不出东西也认不出是什么。
+        // 全被剔掉时直接返回空列表，不要走下面的「整屏过滤兜底」把空白放回来。
+        // 没有空内容行时不复制列表（规则全关的路径仍原样返回入参）。
+        val hasBlankRow = items.any { !hasVisibleText(it.candidate.text) }
+        val drawable = if (hasBlankRow) items.filter { hasVisibleText(it.candidate.text) } else items
+        if (drawable.isEmpty()) return drawable
         val filtered = if (!rules.chineseMode && !rules.simplified) {
-            items
+            drawable
         } else {
-            items.filter { keep(it, rules, glyphs, highlightedIndex) }
+            drawable.filter { keep(it, rules, glyphs, highlightedIndex) }
         }
         // 整屏候选都被过滤时退回原列表：候选栏不该因为显示策略变成空白，引擎菜单
         // 里确实有东西可提交。这是兜底，正常菜单里汉字/符号总有一部分留下。
-        if (filtered.isEmpty()) return items
+        if (filtered.isEmpty()) return drawable
         if (!rules.rareDemotion || !glyphs.isCommonAvailable) return filtered
         return demoteRare(filtered, glyphs)
+    }
+
+    /**
+     * 候选文本里是否有**画得出来**的字形。
+     *
+     * 空串、纯空白（含全角空格）、控制字符、零宽/格式字符（ZWJ、变体选择符、软连字符、
+     * BOM 等）、以及不依附基字的组合记号，在 `AutoScaleTextView` 里测得的墨迹宽为 0：
+     * 条目只剩 `minimumWidth` 与左右内边距，看起来就是候选之间的一格空白。
+     * 只要有一个可画字符（汉字、字母、数字、符号、emoji 基字）就算有内容。
+     */
+    fun hasVisibleText(text: String): Boolean {
+        var index = 0
+        while (index < text.length) {
+            val codePoint = Character.codePointAt(text, index)
+            index += Character.charCount(codePoint)
+            if (isDrawableCodePoint(codePoint)) return true
+        }
+        return false
+    }
+
+    private fun isDrawableCodePoint(codePoint: Int): Boolean {
+        if (Character.isWhitespace(codePoint)) return false
+        return when (Character.getType(codePoint)) {
+            Character.CONTROL.toInt(),
+            Character.FORMAT.toInt(),
+            Character.NON_SPACING_MARK.toInt(),
+            Character.ENCLOSING_MARK.toInt(),
+            Character.SPACE_SEPARATOR.toInt(),
+            Character.LINE_SEPARATOR.toInt(),
+            Character.PARAGRAPH_SEPARATOR.toInt(),
+            -> false
+
+            else -> true
+        }
     }
 
     /**
