@@ -16,6 +16,7 @@ import android.graphics.drawable.shapes.OvalShape
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import com.mikepenz.iconics.IconicsDrawable
 import com.mikepenz.iconics.utils.sizeDp
 import com.liyu.data.theme.ThemeScope
@@ -171,6 +172,29 @@ class ToolButton(context: Context, private val scope: ThemeScope) : GestureFrame
         image.imageResource = src
         label.isVisible = false
         image.isVisible = true
+    }
+
+    /**
+     * 固定图标容器的边长（dp，含内边距）。
+     *
+     * 默认行为是「跟随 drawable 内在尺寸」，栏变矮时图标会被一起压小；需要稳定视觉尺寸的
+     * 按钮（例如候选条右端的展开箭头）用这个方法钉住。只影响调用它的按钮实例，
+     * 其它 [ToolButton]（返回键、面板返回键、🐛 等）保持原样。
+     */
+    fun setIconExtentDp(extentDp: Int) {
+        // adjustViewBounds 会让 ImageView 忽略外部给的边长、退回 drawable 内在尺寸；
+        // 默认的 CENTER_INSIDE 又只缩不放。钉尺寸时要同时关掉前者、换成 FIT_CENTER，
+        // 否则图标永远停在 24 dp。
+        image.adjustViewBounds = false
+        image.scaleType = ImageView.ScaleType.FIT_CENTER
+        // minWidth / minHeight 是第二条保险：栏被压矮时 ImageView 仍按这个尺寸测量，
+        // 不会跟着槽位一起缩成一枚小箭头。
+        image.minimumWidth = dp(extentDp)
+        image.minimumHeight = dp(extentDp)
+        image.updateLayoutParams {
+            width = dp(extentDp)
+            height = dp(extentDp)
+        }
     }
 
     fun setTextLabel(text: String, textSizeSp: Float = 15f) {

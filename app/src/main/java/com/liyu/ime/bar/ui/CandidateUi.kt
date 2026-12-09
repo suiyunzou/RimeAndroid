@@ -42,6 +42,10 @@ class CandidateUi(
     val unrollButton =
         ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, scope).apply {
             visibility = View.INVISIBLE
+            // 竖屏候选条右端的展开/收起箭头：图标容器钉到 38 dp（4 dp 内边距 → 30 dp 绘制、
+            // 可视 V 形约 15 × 9 dp）。不钉住时它跟随栏高被压到 ~17 dp，可视只有 8.7 × 5.7 dp。
+            // 只作用于这一枚按钮，ToolButton 的共用默认值不变。
+            setIconExtentDp(UNROLL_ICON_EXTENT_DP)
         }
 
     /**
@@ -73,7 +77,7 @@ class CandidateUi(
             )
             add(
                 unrollButton,
-                lParams(dp(40)) {
+                lParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT) {
                     centerVertically()
                     endOfParent()
                 },
@@ -125,6 +129,14 @@ class CandidateUi(
          * （`InputBarDelegate.refreshBarSlots`），最后一枚候选不会被箭头压住。
          */
         const val CHEVRON_SLOT_DP = 40
+
+        /**
+         * 竖屏展开按钮的图标容器边长（dp，含 4 dp 内边距）。
+         *
+         * 39 − 2 × 4 = 31 dp 的绘制尺寸（可视 V 形约 15.5 × 9.6 dp），是 [ToolButton]
+         * 共用 24 dp 图标的一档放大；仍收在 40 dp 触控格内，不外扩、不挤占候选。
+         */
+        const val UNROLL_ICON_EXTENT_DP = 39
     }
 }
 

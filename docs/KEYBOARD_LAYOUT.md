@@ -179,6 +179,18 @@
 因此去掉 `flexGrow` / `SPACE_AROUND` 只改变「行内怎么分空白」，不碰这两条，
 不会把「显示不全」带回来。改这一层后要同时看：短候选行、单枚候选的末行、超长候选、竖屏与横屏。
 
+### 展开/收起箭头的尺寸
+
+| 形态 | 控件 | 可视尺寸 | 触控格 |
+| --- | --- | --- | --- |
+| 竖屏候选条右端 | `CandidateUi.unrollButton`（`ToolButton` + `expand_more/less` 矢量图） | 图标容器 39 dp（4 dp 内边距 → 绘制 31 dp，可视 V 形约 15.7 × 9.7 dp = 47 × 29 px @3.0）。不钉住时图标跟随栏高被压到 17 dp、可视只有 8.7 × 5.7 dp | 40 dp（`dp(40)` + `MATCH_PARENT` 高） |
+| 横屏候选行末端 | `CandidateDropdownChevron`（自绘 V 形） | 21 × 6 dp（63 × 18 px @3.0），线宽 2.4 dp | 40 dp（`CHEVRON_SLOT_DP`，候选条右侧同步让位） |
+
+竖屏那一枚通过 `ToolButton.setIconExtentDp()` 单独钉尺寸（`adjustViewBounds=false` +
+`FIT_CENTER` + `minWidth/minHeight`）：**只作用于这一枚按钮**，返回键、面板返回键、🐛
+等其它 `ToolButton` 的 24 dp 默认值不变。横屏自绘箭头的高度在旧实现里被 `halfHeight / 2`
+画成声明值的一半（15.6 × 4.45 dp），本轮改为按 21 × 6 dp 显式绘制。
+
 ## 源码入口
 
 以下路径相对 `app/src/main/java/com/liyu/ime/`：

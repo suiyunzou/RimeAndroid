@@ -19,6 +19,15 @@ class CandidateChevronGeometryTest : FunSpec({
         CandidateUi.CHEVRON_SLOT_DP shouldBe 40
     }
 
+    test("竖屏展开按钮的图标比共用 24 dp 大一档且不出触控格") {
+        // 38/39 dp 容器 − 2 × 4 dp 内边距 = 30/31 dp 绘制；仍小于 40 dp 槽位。
+        (CandidateUi.UNROLL_ICON_EXTENT_DP - 8) shouldBe 31
+        (CandidateUi.UNROLL_ICON_EXTENT_DP < CandidateUi.CHEVRON_SLOT_DP) shouldBe true
+        // 比 ToolButton 共用图标的 24 dp 大、又不至于把栏顶满。
+        ((CandidateUi.UNROLL_ICON_EXTENT_DP - 8) > 24) shouldBe true
+        ((CandidateUi.UNROLL_ICON_EXTENT_DP - 8) <= 32) shouldBe true
+    }
+
     test("触控格内按声明值绘制：21 × 6 dp") {
         val (halfWidth, halfHeight) =
             CandidateChevronGeometry.halfExtent(slotPx, barHeightPx, density)
