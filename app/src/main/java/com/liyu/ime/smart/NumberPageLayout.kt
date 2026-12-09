@@ -2,39 +2,33 @@
 package com.liyu.ime.smart
 
 /**
- * 全键盘 123 打开的数字页形态。
+ * 全键盘 123 打开的数字页。
  *
- * 两页高度相同、只换形态：`row` 是主题里既有的横排十列数字页，`t9` 是九宫格样式
- * （3x4 数字格，功能键 ABC/#+=/空格/回车 排在右侧竖列）。九宫格样式页由主题里的两个
- * preset 键盘承载；主题里没有这两页时一律回退横排页。
+ * **只有一种形态：九宫格数字面板**（[NumberPadWindow]，3×4 数字格 + 左右两列各占一格宽）。
+ * 用户要求的版式已经定死，设置里的「全键盘 123」切换项随之删除：旧偏好键 `number_page_style`
+ * 读过即忽略（[SmartInputPrefs.numberPageStyle] 恒返回 [DEFAULT_STYLE]），老值不会再让用户
+ * 看到横排页。
  *
- * **默认形态是 [STYLE_T9]**（[DEFAULT_STYLE]）：26 键按 123 打开的是专用数字面板
- * （[NumberPadWindow]）。这个默认只由 [SmartInputPrefs.numberPageStyle] 的「键不存在」
- * 分支落地；[style] 本身仍是纯规范化函数，把 null/未知值读成横排页，供只做解析的调用方
- * 与单测使用。
- *
- * **「0 在下面」是面板唯一的版式**：数字格末行固定 `. 0 ⌫`，0 正好在 8 的正下方。
- * [zero] 只决定用哪一页九宫格主题页（`number_t9_bottom` / `number_t9_right`），两页解析
- * 出来的面板内容等价，所以设置里的「数字页的 0」不再是版式开关。
+ * [STYLE_ROW] 与 [ROW_KEYBOARD] 只留给两条回退路径，不再由用户选择：
+ * - 主题里两页九宫格页都缺时（老主题、被改过的主题副本），123 打开横排页而不是空键盘；
+ * - 横屏悬浮面板的 123：换 board 窗口会把悬浮面板整块 detach 掉，现有实现只能在同一窗口
+ *   内切到横排页（见 `CommonKeyboardActionListener.openNumberPage`）。
  *
  * 纯字符串与集合运算，不碰 Android，可以直接单测。
  */
 object NumberPageLayout {
+    /** 旧横排页的偏好值：仅用于识别历史配置，读取后忽略。 */
     const val STYLE_ROW = "row"
+
     const val STYLE_T9 = "t9"
 
-    /**
-     * 用户从没选过数字页形态时的默认：九宫格样式的专用数字面板。
-     *
-     * 放在这里而不是写死在 [SmartInputPrefs] 里，是为了让「默认值是哪个」只有一处定义，
-     * 设置页文案与偏好读取都引用它。
-     */
+    /** 123 唯一采用的形态：九宫格数字面板。 */
     const val DEFAULT_STYLE = STYLE_T9
 
     const val ZERO_RIGHT = "right"
     const val ZERO_BOTTOM = "bottom"
 
-    /** 横排十列数字页，主题里一直存在。 */
+    /** 横排十列数字页，主题里一直存在；只作回退，不再是可选形态。 */
     const val ROW_KEYBOARD = "number"
 
     /** 九宫格样式数字页（主题页名；面板版式两边一致）。 */
@@ -42,8 +36,6 @@ object NumberPageLayout {
 
     /** 九宫格样式数字页（主题页名；面板版式两边一致，0 都在 8 的正下方）。 */
     const val T9_BOTTOM_KEYBOARD = "number_t9_bottom"
-
-    fun style(value: String?): String = if (value == STYLE_T9) STYLE_T9 else STYLE_ROW
 
     /**
      * 规范化「0 的位置」这个历史偏好。
@@ -64,8 +56,7 @@ object NumberPageLayout {
      * 先退到另一页九宫格页（两页内容等价，面板照样打得开），两页都缺才回退横排页，
      * 这样老主题、被改过的主题副本都不会打开空键盘。
      */
-    fun keyboard(style: String?, zero: String?, available: Set<String>): String {
-        if (style(style) != STYLE_T9) return ROW_KEYBOARD
+    fun keyboard(zero: String?, available: Set<String>): String {
         val preferred = t9Keyboard(zero)
         if (preferred in available) return preferred
         val other = if (preferred == T9_BOTTOM_KEYBOARD) T9_RIGHT_KEYBOARD else T9_BOTTOM_KEYBOARD

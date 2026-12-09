@@ -47,7 +47,7 @@ class ReferenceHeightActivity : SettingsKitActivity() {
     private var bodyHeight = ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT
     private var heightLoaded = false
 
-    /** 顶部预览画哪一页：`false` 字母页，`true` 数字页（按当前 [SmartInputPrefs.numberPageStyle] 画）。 */
+    /** 顶部预览画哪一页：`false` 字母页，`true` 数字页（九宫格数字面板，形态已固定）。 */
     private var numberPagePreview = false
 
     override fun pageTitle(): String = "全键盘布局"
@@ -81,7 +81,7 @@ class ReferenceHeightActivity : SettingsKitActivity() {
                 // 真实键盘的总高包含底部工具栏；预览跟随「显示底部功能栏」偏好（State 快照）。
                 showBottomBar = true
                 keyboardBodyHeight = bodyHeight
-                numberPage = if (numberPagePreview) prefs.numberPageStyle else null
+                numberPage = numberPagePreview
                 isClickable = false
             }
         card.addView(preview, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -172,7 +172,6 @@ class ReferenceHeightActivity : SettingsKitActivity() {
         builder.space(12)
         builder.section("按键布局")
         val layout = builder.group()
-        builder.row(layout, "数字页形态", numberPageLabel(), summary = "只影响 123 数字页") { chooseNumberPageStyle() }
         builder.toggle(
             layout,
             "显示底部功能栏",
@@ -214,43 +213,28 @@ class ReferenceHeightActivity : SettingsKitActivity() {
     /** 切换预览页：只换预览画的页并给分段控件重新着色，不重建整页。 */
     private fun showPreviewPage(numberPage: Boolean) {
         numberPagePreview = numberPage
-        preview.numberPage = if (numberPage) prefs.numberPageStyle else null
+        preview.numberPage = numberPage
         paintSegments(previewModeControl, previewModes, if (numberPage) 1 else 0)
     }
 
-    /** 数字页形态：与设置页「全键盘 123」同一个偏好，读写 [SmartInputPrefs.numberPageStyle]。 */
-    private fun chooseNumberPageStyle() {
-        val current = if (prefs.numberPageStyle == NumberPageLayout.STYLE_T9) 0 else 1
-        SettingsDialogs.choose(this, "数字页形态", listOf(NUMBER_PAGE_T9, NUMBER_PAGE_ROW), current) { index ->
-            prefs.numberPageStyle = if (index == 0) NumberPageLayout.STYLE_T9 else NumberPageLayout.STYLE_ROW
-            // 行摘要和（数字页预览中的）画面都要跟着换：本页重建一次，滚动位置由 rerender 保留。
-            rerender()
-        }
-    }
-
     /**
-     * 恢复默认：高度回到 [ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT]，
-     * 数字页形态回到 [NumberPageLayout.DEFAULT_STYLE]。
+     * 恢复默认：高度回到 [ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT]。
+     *
+     * 数字页形态已经固定为九宫格面板、设置里不再有入口，所以这里不再写形态偏好。
      */
     private fun confirmResetLayout() {
         SettingsDialogs.confirm(
             this,
             "恢复全键盘默认布局？",
-            "高度回到 ${ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT} dp，数字页形态回到「" +
-                "${numberPageLabel(NumberPageLayout.DEFAULT_STYLE)}」。九宫格键盘的设置不变。",
+            "高度回到 ${ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT} dp。九宫格键盘的设置不变。",
             "恢复",
         ) {
             prefs.referenceKeyboardHeight = ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT
-            prefs.numberPageStyle = NumberPageLayout.DEFAULT_STYLE
             // 页内的高度以本字段为准，重建后仍显示刚恢复的标准值。
             bodyHeight = ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT
             rerender()
         }
     }
-
-    /** 数字页形态的显示名：只认 [NumberPageLayout.STYLE_T9]，其余都是横排页（与偏好读取同一判定）。 */
-    private fun numberPageLabel(style: String = prefs.numberPageStyle): String =
-        if (style == NumberPageLayout.STYLE_T9) NUMBER_PAGE_T9 else NUMBER_PAGE_ROW
 
     /** 分段控件按当前选择就地重新着色：整页重建会打断拖动，所以只改视图（预设与预览形态共用）。 */
     private fun paintSegments(
@@ -298,9 +282,5 @@ class ReferenceHeightActivity : SettingsKitActivity() {
 
         /** − / + 每一步的高度（dp）。 */
         const val STEP_DP = 4
-
-        /** 数字页形态的两个选项文字（与设置页「全键盘 123」的两档同名）。 */
-        const val NUMBER_PAGE_T9 = "九宫格面板"
-        const val NUMBER_PAGE_ROW = "横排数字页"
     }
 }

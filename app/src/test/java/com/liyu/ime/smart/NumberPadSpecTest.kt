@@ -160,7 +160,7 @@ class NumberPadSpecTest : FunSpec({
         NumberPadGeometry.DRAG_SLOP_DP shouldBe 1f
     }
 
-    test("几何：四行数字格压满正文，左运算符列 + 3 列数字 + 右功能列按 0.8:1:1:1:1 分配") {
+    test("几何：四行数字格压满正文，左运算符列 / 3 列数字 / 右功能列按 1:1:1:1:1 等宽") {
         val density = 3f
         val body = (212 * density).toInt()
         val g = NumberPadGeometry(1080f, body.toFloat(), density)
@@ -173,16 +173,21 @@ class NumberPadSpecTest : FunSpec({
         g.digits.size shouldBe 9
         g.side.size shouldBe 3
         g.functions.size shouldBe 4
-        // 运算符列压满四行数字格，且比自己的一格数字列窄；一格高度与数字行同高。
+        // 运算符列压满四行数字格，且与一格数字等宽（左右两列不再「左窄右宽」）；高度与数字行同高。
         g.rail.height shouldBe g.gridHeight
         g.railCellHeight shouldBe g.rowHeight
-        (g.rail.width < g.digits[0].width) shouldBe true
-        // 列宽：unit = (1080 − 18) / (0.8 + 3 + 1) = 221.25 px，左列 177 px。
+        near(g.rail.width, g.digits[0].width) shouldBe true
+        // 列宽：unit = (1080 − 18) / (1 + 3 + 1) = 212.4 px，五列等宽。
         val unit = (1080f - pad * 2) / (NumberPadGeometry.RAIL_WEIGHT +
             NumberPadGeometry.DIGIT_COLUMNS + NumberPadGeometry.FUNCTION_WEIGHT)
         near(g.digits[0].width, unit) shouldBe true
         near(g.rail.width, unit * NumberPadGeometry.RAIL_WEIGHT) shouldBe true
         near(g.functions[0].width, unit) shouldBe true
+        // 整行铺满：左列贴左内边距、右列贴右内边距，中间没有多余的窄列或宽列。
+        near(g.rail.left, pad) shouldBe true
+        near(g.functions.last().right, 1080f - pad) shouldBe true
+        near(g.digits.last().right, g.functions.first().left) shouldBe true
+        near(g.rail.right, g.digits.first().left) shouldBe true
         // 数字按行优先排：1 2 3 / 4 5 6 / 7 8 9。
         g.digits[1].left shouldBe g.digits[0].right
         g.digits[3].top shouldBe g.digits[0].bottom

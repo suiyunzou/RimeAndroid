@@ -785,18 +785,11 @@ class SmartSettingsActivity : Activity() {
 
         space(12);section("数字键")
         val numbers=group()
-        val t9NumberPage=prefs.numberPageStyle==NumberPageLayout.STYLE_T9
-        // 选项顺序与默认值保持一致：没选过的人拿到「九宫格面板」，显式选过横排的仍显示横排。
-        row(numbers,"全键盘 123",if(t9NumberPage)"九宫格面板（默认）" else "横排数字页"){
-            choose("全键盘 123",listOf("九宫格面板","横排数字页"),if(t9NumberPage)0 else 1){index->
-                prefs.numberPageStyle=if(index==0)NumberPageLayout.STYLE_T9 else NumberPageLayout.STYLE_ROW
-                render()
-            }
-        }
+        // 123 的形态已经定死为九宫格数字面板：这一行只做说明（可点性保留给读屏），不再是开关。
+        row(numbers,"全键盘 123","九宫格面板（固定）")
         // 0 的位置只对九宫格键盘自己的数字页有视觉意义（T9Window.displayedFunctions 把七槽
-        // 里的 0 与底排第一格对调）。全键盘 123 的两种页面都没有第二种摆法：新面板末行固定
-        // `. 0 ⌫`（0 在 8 正下方，NumberPadSpec.from），横排页又把 0 钉在数字行末位。所以
-        // 这里只在九宫格键盘下出现，不再留一个点了没有变化的开关。
+        // 里的 0 与底排第一格对调）。全键盘 123 的面板末行固定 `. 0 ⌫`（0 在 8 正下方，
+        // NumberPadSpec.from），没有第二种摆法，所以这里只在九宫格键盘下出现。
         val zeroApplies=prefs.layout=="t9"
         if(zeroApplies){
             row(numbers,"数字页的 0",if(prefs.numberPageZero==NumberPageLayout.ZERO_BOTTOM)"在下面（默认）" else "在右边"){
@@ -807,7 +800,7 @@ class SmartSettingsActivity : Activity() {
             }
         }
         // 数字页长什么样就在这张卡里看：示意图作为卡内最后一块，不挂到卡外。
-        compactPreview(numbers,numberPage=prefs.numberPageStyle)
+        compactPreview(numbers,numberPage=true)
 
         space(12);section("拨动输入")
         val direction=prefs.flickDirection
@@ -924,14 +917,14 @@ class SmartSettingsActivity : Activity() {
         compactPreview(corner)
     }
     /** 卡内示意图：比整页预览矮，只用来在卡里认出这一组说的是哪个键盘。 */
-    private fun compactPreview(parent:LinearLayout,numberPage:String?=null):SmartKeyboardPreview{
+    private fun compactPreview(parent:LinearLayout,numberPage:Boolean=false):SmartKeyboardPreview{
         val view=SmartKeyboardPreview(this).apply{
             dark=this@SmartSettingsActivity.dark
             keyboardBodyHeight=176
             showCandidates=false;showBottomBar=false
-            showGestureHints=numberPage==null
+            showGestureHints=!numberPage
             this.numberPage=numberPage
-            contentDescription=if(numberPage!=null)"数字页示意图" else "按键位置示意图"
+            contentDescription=if(numberPage)"数字页示意图" else "按键位置示意图"
         }
         // 与动效卡片的预览条同一套留白：卡片左右各留 10 dp，示意图不贴边。
         parent.addView(view,LinearLayout.LayoutParams(-1,-2).apply{

@@ -55,7 +55,7 @@ class ReferencePunctuationStrip(
     private val onDismiss: () -> Unit = {},
 ) : FrameLayout(context) {
 
-    private val shownMarks = marks.ifEmpty { ReferencePunctuationCatalog.MARKS }
+    private val shownMarks: MutableList<String> = marks.ifEmpty { ReferencePunctuationCatalog.MARKS }.toMutableList()
 
     private fun dp(value: Int): Int = context.dp(value)
 
@@ -67,12 +67,15 @@ class ReferencePunctuationStrip(
     /** Kept so [applyInk] recolours in place instead of rebuilding the row. */
     private val cells = mutableListOf<TextView>()
 
+    /** 最近一次 [applyInk] 的墨色：重建格子（[applyMarks]）时按它给新格子着色。 */
+    private var currentInk: Int = ink
+
     /**
      * One width for every cell: the widest mark at [TEXT_SIZE_SP] plus both side paddings,
-     * clamped into the tap-friendly band. Computed once per strip: the list is fixed by the
-     * caller for the lifetime of this view, so it cannot change under an attached strip.
+     * clamped into the tap-friendly band. Recomputed when the page hands a new mark list
+     * ([applyMarks]); the list is otherwise fixed for the lifetime of a strip.
      */
-    private val cellWidth = computeCellWidth()
+    private var cellWidth = computeCellWidth()
 
     /** The X's slot: also its tap width, so the icon never decides how reachable it is. */
     private val closeWidth = dp(CLOSE_SLOT_DP)
@@ -114,6 +117,26 @@ class ReferencePunctuationStrip(
     }
 
     init {
+        buildCells()
+        scroller.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(
+            scroller,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        // Last child wins the touch, so the X sits above the row it overlaps.
+        addView(
+            closeButton,
+            FrameLayout.LayoutParams(closeWidth, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                gravity = Gravity.END
+            },
+        )
+        applyInk(ink)
+    }
+
+    /** 按 [shownMarks] 重建格子行；宽高与空隙沿用同一套，不改变条的高度。 */
+    private fun buildCells() {
+        cells.clear()
+        row.removeAllViews()
         for (mark in shownMarks) {
             val cell = TextView(context).apply {
                 text = mark
@@ -132,23 +155,29 @@ class ReferencePunctuationStrip(
             // mark must not open the variant popup the symbol panel offers.
             row.addView(cell, LinearLayout.LayoutParams(cellWidth, ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        scroller.addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        addView(
-            scroller,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
-        )
-        // Last child wins the touch, so the X sits above the row it overlaps.
-        addView(
-            closeButton,
-            FrameLayout.LayoutParams(closeWidth, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                gravity = Gravity.END
-            },
-        )
-        applyInk(ink)
+    }
+
+    /**
+     * 换一页时换一份标点清单。
+     *
+     * 数字页与符号页底部键帽能直接打的字符不同（符号页本身就有 `。，、？！.`），条上的
+     * **差集**因此要跟着页走：同一份清单会让某一页出现「顶上和键上重复」或「键上有、
+     * 条上却没有入口」。清单没变时直接返回，不重建视图。
+     */
+    fun applyMarks(marks: List<String>) {
+        val next = marks.ifEmpty { ReferencePunctuationCatalog.MARKS }
+        if (next == shownMarks) return
+        shownMarks.clear()
+        shownMarks.addAll(next)
+        cellWidth = computeCellWidth()
+        buildCells()
+        applyInk(currentInk)
+        resetScroll()
     }
 
     /** Recolours text, X and ripple of every cell; the row itself is never rebuilt. */
     fun applyInk(color: Int) {
+        currentInk = color
         val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(color, RIPPLE_ALPHA))
         for (cell in cells) {
             cell.setTextColor(color)

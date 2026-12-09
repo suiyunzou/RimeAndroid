@@ -71,11 +71,11 @@ object NumericPageMarks {
     /**
      * 当前应当展示的数字页键盘。
      *
-     * 先按 [NumberPageLayout] 的形态与 0 位置找对应 id（主题缺页时它已经回退到横排页），
+     * 先按 [NumberPageLayout] 的 0 位置找对应的九宫格页 id（主题缺页时它已经回退到横排页），
      * 再退回「任何一个数字页」——换主题、改过主题副本都能落到真实存在的页上。
      */
-    fun numericKeyboard(keyboards: Map<String, TextKeyboard>, style: String?, zero: String?): TextKeyboard? {
-        val target = NumberPageLayout.keyboard(style, zero, keyboards.keys)
+    fun numericKeyboard(keyboards: Map<String, TextKeyboard>, zero: String?): TextKeyboard? {
+        val target = NumberPageLayout.keyboard(zero, keyboards.keys)
         keyboards[target]?.takeIf { isNumericPage(it) }?.let { return it }
         return keyboards.values.firstOrNull { isNumericPage(it) }
     }

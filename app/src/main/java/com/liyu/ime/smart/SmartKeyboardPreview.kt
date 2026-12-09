@@ -71,11 +71,12 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         set(value) { field = value; requestLayout(); invalidate() }
 
     /**
-     * 预览数字页：`row` 画横排十列数字页，`t9` 画九宫格样式数字页，`null` 画当前字母键盘。
+     * 预览哪一页：`true` 画九宫格数字面板，`false` 画当前字母键盘。
      *
-     * 「按键 → 数字键」两组选项靠它显示形态差别，所以只画能认出形态的部分：数字格与功能键列。
+     * 数字页形态已经定死为九宫格面板（设置里的「全键盘 123」切换项已删除），所以这里只要
+     * 一个开关：[drawNumberPage] 直接复用实机的 [NumberPadGeometry] + [NumberPadPainter]。
      */
-    var numberPage: String? = null
+    var numberPage: Boolean = false
         set(value) { field = value; requestLayout(); invalidate() }
     private val t9 get() = (layoutOverride ?: prefs.layout) == "t9"
     private val legacyScale get() = (prefs.legacyReferenceKeyboardHeight + 36) / 248f
@@ -320,7 +321,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
      */
     override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
         val measuredWidth=resolveSize(dp(DESIGN_WIDTH_DP).toInt(),widthMeasureSpec)
-        val naturalHeight = if (t9 && numberPage == null) t9NaturalHeight(measuredWidth)
+        val naturalHeight = if (t9 && !numberPage) t9NaturalHeight(measuredWidth)
             else PreviewFit.naturalHeight(dp(DESIGN_WIDTH_DP),dp(contentDesignHeightDp()),measuredWidth)
         // 高度未定 = 父容器要自然高度；给了约束就按约束走，缩放交给 onDraw。
         val measuredHeight = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) naturalHeight
@@ -330,7 +331,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
     /** 字母页/数字页的内容设计高度（dp）：与绘制同一处取值，父给什么高度都能等比放下。 */
     private fun contentDesignHeightDp(): Float {
         val footer = if (showBottomBar) footerHeight else 0f
-        return if (numberPage != null) {
+        return if (numberPage) {
             PreviewFit.qwertyDesignHeightDp(keyboardBodyHeight.toFloat(), 0f, footer)
         } else {
             PreviewFit.qwertyDesignHeightDp(
@@ -353,7 +354,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         // 内容居中、不裁剪、不重叠。
         val designWidth:Float
         val designHeight:Float
-        if(t9 && numberPage == null){
+        if(t9 && !numberPage){
             // 九宫格是宽度相关版式：设计宽度就是视图宽度，高度按同一公式算；只往下缩不放。
             designWidth=width.toFloat()
             designHeight=t9NaturalHeight(width).toFloat()
@@ -387,7 +388,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         paint.color = color("keyboard_back_color",if (dark) 0xff292929.toInt() else 0xffd1d3d9.toInt())
         canvas.drawRoundRect(RectF(0f,0f,designWidth.toFloat(),designHeight.toFloat()),dp(18f),dp(18f),paint)
         // 数字页在实机上挂在 NoBar 窗口里：没有候选条，面板自己占满正文。
-        val showsCandidates = showCandidates && numberPage == null
+        val showsCandidates = showCandidates && !numberPage
         val top = if (showsCandidates) dp(CANDIDATE_HEIGHT_DP) else 0f
         if (showsCandidates) {
             if (motionDemo != null) drawMotionCandidateBand(canvas, designWidth) else drawCandidateStrip(canvas, designWidth, ink)
@@ -401,7 +402,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         fun draw(key:String,left:Float,y:Float,w:Float,h:Float){
             drawKey(canvas,key,RectF(left+gap/2,y,left+w-gap/2,y+h-gap),keyColor,control,ink)
         }
-        if(numberPage!=null){
+        if(numberPage){
             drawNumberPage(canvas,top,designWidth,designHeight-footer,gap,keyColor,control,
                 color("off_key_text_color",ink),ink)
         }else if(t9){
@@ -533,19 +534,12 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
     /**
      * 数字页预览。
      *
-     * 九宫格样式（默认）**直接复用实机的绘制路径**：[NumberPadGeometry] + [NumberPadPainter]：
-     * 左侧运算符竖列、四行数字格（末行 `. 0 ⌫`，0 在 8 正下方）、右侧功能列
-     * ABC/#+=/空格/回车，键高、间距、圆角、字号与 [NumberPadView] 逐格一致。以前这里按
-     * 「十列横排 + 两行符号」的旧版式另画一遍，设置里的图和真键盘是两套东西。
-     *
-     * 横排样式（`row`）仍是主题里那张十列页的示意图，不走面板。
+     * **直接复用实机的绘制路径**：[NumberPadGeometry] + [NumberPadPainter]：左侧运算符竖列、
+     * 四行数字格（末行 `. 0 ⌫`，0 在 8 正下方）、右侧功能列 ABC/#+=/空格/回车，键高、间距、
+     * 圆角、字号与 [NumberPadView] 逐格一致。横排数字页已经退休，这里不再有第二套版式。
      */
     private fun drawNumberPage(canvas: Canvas, top: Float, designWidth: Float, contentBottom: Float,
         gap: Float, keyColor: Int, control: Int, controlInk: Int, ink: Int) {
-        if (numberPage != NumberPageLayout.STYLE_T9) {
-            drawRowNumberPage(canvas, top, designWidth, contentBottom, gap, keyColor, control, ink)
-            return
-        }
         val panelHeight = contentBottom - top
         if (panelHeight <= 0f) return
         val geometry = NumberPadGeometry(designWidth, panelHeight, density)
@@ -575,36 +569,6 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         geometry.digits.forEachIndexed { index, box -> record("numpage:$index", box) }
         geometry.side.forEachIndexed { index, box -> record("numtail:$index", box) }
         geometry.functions.forEachIndexed { index, box -> record("numfunc:$index", box) }
-    }
-
-    /** 横排十列数字页的示意图：主题那张 `number` 页只按形态画出三行十列与动作行。 */
-    private fun drawRowNumberPage(canvas: Canvas, top: Float, designWidth: Float, contentBottom: Float,
-        gap: Float, keyColor: Int, control: Int, ink: Int) {
-        val actionRow = dp(ReferenceQwertyGeometry.ACTION_HEIGHT)
-        val gridBottom = contentBottom - actionRow
-        fun cell(id: String, label: String, left: Float, y: Float, w: Float, h: Float, function: Boolean) {
-            if (w <= gap || h <= gap) return
-            drawKey(canvas, id, RectF(left + gap / 2, y + gap / 2, left + w - gap / 2, y + h - gap / 2),
-                keyColor, control, ink, id, label, function)
-        }
-        val cellWidth = designWidth / 10f
-        val rowHeight = (gridBottom - top) / 3f
-        "1234567890".forEachIndexed { index, digit ->
-            cell("numrow:$digit", digit.toString(), index * cellWidth, top, cellWidth, rowHeight, false)
-        }
-        listOf("-", "/", ":", "~", "(", ")", "…", "@", "\"", "'").forEachIndexed { index, mark ->
-            cell("numsym:$index", mark, index * cellWidth, top + rowHeight, cellWidth, rowHeight, false)
-        }
-        listOf(",", ".", "\\", "?", "!", ";", "[", "]", "⌫").forEachIndexed { index, mark ->
-            cell("numsym2:$index", mark, index * cellWidth, top + rowHeight * 2, cellWidth, rowHeight, false)
-        }
-        val weights = listOf(15f, 15f, 50f, 20f)
-        val unit = designWidth / weights.sum()
-        var x = 0f
-        listOf(NumberPadSpec.LETTERS_LABEL, "#+=", "空格", "↵").forEachIndexed { index, label ->
-            cell("numrowaction:$index", label, x, gridBottom, unit * weights[index], actionRow, true)
-            x += unit * weights[index]
-        }
     }
 
     /**

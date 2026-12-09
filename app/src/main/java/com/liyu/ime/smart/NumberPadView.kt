@@ -431,7 +431,7 @@ internal object NumberPadPainter {
     }
 
     /** 居中画一个键帽文字：只有一档字号；放不下时等比缩到键宽以内，绝不溢出键外。 */
-    private fun drawCentered(
+    internal fun drawCentered(
         canvas: Canvas,
         label: String,
         box: RectF,
@@ -462,5 +462,5 @@ internal object NumberPadPainter {
     private const val LABEL_INSET_DP = 8f
 
     /** 这些标签画矢量回车（与 26 键 KeyView 的判据一致）；其它标签（发送/搜索…）照常写字。 */
-    private val RETURN_GLYPHS = setOf("↵", "⏎", "⤶")
+    internal val RETURN_GLYPHS = setOf("↵", "⏎", "⤶")
 }
