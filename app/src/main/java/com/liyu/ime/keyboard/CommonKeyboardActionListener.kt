@@ -266,7 +266,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         "settings" -> AppUtils.launchMainActivity(service)
                         "calculator" -> windowManager.attachWindow(CalculatorWindow(di))
                         "quotes" -> windowManager.attachWindow(BookQuoteWindow(di))
-                        "symbols" -> windowManager.attachWindow(ExtendedSymbolsWindow(di))
+                        "symbols" -> windowManager.attachWindow(SymbolPadWindow(di))
                         "emoji_variants", "emoji_expand" -> attachEmojiWindow(emoticons = true)
                         "emoji" -> attachEmojiWindow()
                         "clipboard" -> handleClipboardWindow("smart")
@@ -378,18 +378,11 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             }
 
             /**
-             * 123 键打开的数字页形态。
-             *
-             * 「按键 → 数字键 → 全键盘」选九宫格样式时改开九宫格样式页；主题缺那一页
-             * （老主题或被改过的主题副本）一律回退横排页，不让用户看到空白键盘。编辑器
-             * 自身要求数字（`inputType` 为数字/电话/日期）仍走横排页，不受这个选项影响。
-             */
-            /**
              * 123 键打开数字页。
              *
-             * 横排页继续走主题键盘页（`switchKeyboard`）；九宫格样式的两页改由专用数字面板
-             * 承载——运算符竖列要跨三行、一格四等分，主题的行网格表达不了。两条路径都由
-             * `KEYCODE_EISU` 触发，数字页自己的「简体」再回到 26 键页，输入通道不变。
+             * 形态固定为专用数字面板（`NumberPadWindow`）——运算符竖列要跨四行、左右两列各
+             * 占一格宽，主题的行网格表达不了。只有两条回退路径仍走主题键盘页：横屏悬浮面板
+             * （换 board 会把面板整块 detach 掉，只能同窗口切页）与主题缺九宫格页。
              */
             private fun openNumberPage(requested: String) {
                 val target = numberPageTarget(requested)
@@ -416,7 +409,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             private fun numberPageTarget(requested: String): String {
                 if (requested != NumberPageLayout.ROW_KEYBOARD) return requested
                 val input = SmartInputPrefs(context)
-                return NumberPageLayout.keyboard(input.numberPageStyle, input.numberPageZero, theme.presetKeyboards.keys)
+                return NumberPageLayout.keyboard(input.numberPageZero, theme.presetKeyboards.keys)
             }
 
             private fun handleSwitchCharset(action: KeyAction) {

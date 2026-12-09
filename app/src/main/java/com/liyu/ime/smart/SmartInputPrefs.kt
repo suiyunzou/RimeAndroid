@@ -176,26 +176,22 @@ class SmartInputPrefs(private val context: Context) {
         set(value) { prefs.edit().putBoolean("flick_backspace_only", value).apply() }
 
     /**
-     * 全键盘 123 打开的数字页形态。
+     * 全键盘 123 打开的数字页形态（历史偏好，只保留读取兼容）。
      *
-     * `t9` 是专用数字面板（左侧运算符竖列 + 4 行数字格 1–9 与 `. 0 ⌫` + 底排
-     * ABC/#+=/空格/回车，由 [NumberPadWindow] 自绘），`row` 是主题里既有的横排十列页。
-     *
-     * **默认 `t9`**：26 键按 123 就该是新面板。判「默认」看的是**键是否存在**，不是值：
-     * - 键不存在（老版本从没写过，或用户从没进过这个设置）= 走新默认 `t9`；
-     * - 键存在且为 `row` = 用户在设置里显式选过「横排数字页」，尊重原选择，不迁移；
-     * - 键存在且为 `t9` = 显式选过九宫格样式。
-     *
-     * 这样老用户不会被悄悄改掉已经选过的形态，而从没人动过的机器直接拿到新面板。
-     * 主题里没有九宫格页时 [NumberPageLayout.keyboard] 仍会回退横排页，不会开出空键盘。
+     * 形态已经定死是九宫格数字面板（[NumberPageLayout.DEFAULT_STYLE]），设置里的「全键盘 123」
+     * 切换项已删除：这里**恒返回九宫格面板**，旧的 `row` 值读过即忽略，不会再让用户看到
+     * 横排页。写入口保留给「恢复默认」这类历史路径，写进去的值不再影响运行时。
      */
     var numberPageStyle: String
-        get() = when (prefs.getString(KEY_NUMBER_PAGE_STYLE, null)) {
-            NumberPageLayout.STYLE_ROW -> NumberPageLayout.STYLE_ROW
-            // 显式 t9、以及理论上不该出现的脏值：都按新形态处理。
-            else -> NumberPageLayout.DEFAULT_STYLE
+        get() = NumberPageLayout.DEFAULT_STYLE
+        set(value) {
+            prefs.edit()
+                .putString(
+                    KEY_NUMBER_PAGE_STYLE,
+                    if (value == NumberPageLayout.STYLE_T9) NumberPageLayout.STYLE_T9 else NumberPageLayout.STYLE_ROW,
+                )
+                .apply()
         }
-        set(value) { prefs.edit().putString(KEY_NUMBER_PAGE_STYLE, if (value == NumberPageLayout.STYLE_T9) NumberPageLayout.STYLE_T9 else NumberPageLayout.STYLE_ROW).apply() }
 
     /**
      * 九宫格键盘自己的数字页里 0 的位置。

@@ -55,6 +55,7 @@ import com.liyu.ime.smart.ReferencePunctuationCatalog
 import com.liyu.ime.smart.ReferencePunctuationStrip
 import com.liyu.ime.smart.SmsCodeEntry
 import com.liyu.ime.smart.SmsCodeInbox
+import com.liyu.ime.smart.SymbolPadSpec
 import com.liyu.ime.window.BoardWindow
 import com.liyu.ime.window.BoardWindowManager
 import com.liyu.ui.main.ClipEditActivity
@@ -116,11 +117,9 @@ class InputBarDelegate(override val di: DI) :
      * 主题没有这样的键盘时返回空集合，标点条保持完整旧行为。
      */
     private fun numericPageKeyMarks(): Set<String> {
-        val prefs = SmartInputPrefs(context)
         val keyboard = NumericPageMarks.numericKeyboard(
             theme.presetKeyboards,
-            prefs.numberPageStyle,
-            prefs.numberPageZero,
+            SmartInputPrefs(context).numberPageZero,
         ) ?: return emptySet()
         return NumericPageMarks.committable(keyboard, theme.presetKeys)
     }
@@ -161,6 +160,14 @@ class InputBarDelegate(override val di: DI) :
      */
     private var numberPadPage = false
 
+    /**
+     * 符号整键盘页（[SymbolPadWindow]）是否在屏上。
+     *
+     * 符号页与数字页一样是自绘页、不点亮 `punctuationStripPage`，但顶端的常用标点条同样
+     * 要有（键帽只画了最常用的一批标点）。同样是窗口挂载信号驱动的。
+     */
+    private var symbolPadPage = false
+
     /** The strip and the candidate rows share one slot; rows always win. */
     private fun hasCandidateRows(): Boolean = candidate.adapter.itemCount > 0
 
@@ -173,9 +180,26 @@ class InputBarDelegate(override val di: DI) :
      * icon is tied to the same page signal, so its slot is re-evaluated here as well.
      */
     private fun syncPunctuationPage() {
-        applyPunctuationPage((punctuationPage || numberPadPage) && !stripDismissed && !hasCandidateRows())
+        applyPunctuationPage(
+            (punctuationPage || numberPadPage || symbolPadPage) && !stripDismissed && !hasCandidateRows(),
+        )
         applyAppIconVisibility()
         refreshBarSlots()
+    }
+
+    /**
+     * 顶栏标点条清单跟着当前页走。
+     *
+     * 条上只补「这一页键帽打不出来」的标点：数字页读主题数字页键位，符号页读它自己的键位
+     * 表（[SymbolPadSpec.homeCommitMarks]）。两页的差集不同，所以换页时重算一次；清单没变
+     * 时 [ReferencePunctuationStrip.applyMarks] 自己会跳过重建。
+     */
+    private fun refreshPunctuationMarks() {
+        punctuationStrip.applyMarks(
+            ReferencePunctuationCatalog.marksExcept(
+                if (symbolPadPage) SymbolPadSpec.homeCommitMarks else numericPageKeyMarks(),
+            ),
+        )
     }
 
     val themedHeight = theme.style.run {
@@ -808,7 +832,8 @@ class InputBarDelegate(override val di: DI) :
         if (!barBuilt || !showBarAppIcon) return
         // 数字页与「候选行接管顶栏」时不显示应用图标：那一格让给候选行，否则左端会留一段
         // 空白（微信输入法横屏候选行就是从最左边起排的）。
-        val visible = !appIconSuppressed && !punctuationPage && !candidateRowActive
+        val visible = !appIconSuppressed && !punctuationPage && !numberPadPage && !symbolPadPage &&
+            !candidateRowActive
         appIconButton.visibility = if (visible) View.VISIBLE else View.GONE
         val wanted =
             if (visible) {
@@ -841,6 +866,14 @@ class InputBarDelegate(override val di: DI) :
             numberPadPage = true
             // 新一次数字面板会话：上次用 X 关掉的标点条要从头显示（X 不跨页记忆）。
             stripDismissed = false
+            refreshPunctuationMarks()
+            syncPunctuationPage()
+        }
+        if (window is com.liyu.ime.smart.SymbolPadWindow) {
+            symbolPadPage = true
+            // 符号页是另一次会话：X 的「关掉这次」不跨页，数字页关掉后进符号页仍显示。
+            stripDismissed = false
+            refreshPunctuationMarks()
             syncPunctuationPage()
         }
         if (window is BoardWindow.BarBoardWindow) {
@@ -862,6 +895,11 @@ class InputBarDelegate(override val di: DI) :
         if (window is com.liyu.ime.smart.NumberPadWindow && numberPadPage) {
             numberPadPage = false
             // 离开数字面板：X 的「关掉这次会话」到此结束，下次打开 123 照常显示标点条。
+            stripDismissed = false
+            syncPunctuationPage()
+        }
+        if (window is com.liyu.ime.smart.SymbolPadWindow && symbolPadPage) {
+            symbolPadPage = false
             stripDismissed = false
             syncPunctuationPage()
         }

@@ -44,39 +44,40 @@ class NumberPageLayoutTest : FunSpec({
         (key.click as? KeyActionToken.Inline)?.label.orEmpty()
     }
 
-    test("0 的位置决定九宫格样式用哪一页主题页；「0 在下面」是现行默认") {
-        NumberPageLayout.keyboard("t9", "right", NumberPageLayout.numericKeyboardIds) shouldBe "number_t9_right"
-        NumberPageLayout.keyboard("t9", "bottom", NumberPageLayout.numericKeyboardIds) shouldBe "number_t9_bottom"
+    test("0 的位置决定用哪一页九宫格主题页；「0 在下面」是现行默认") {
+        NumberPageLayout.keyboard("right", NumberPageLayout.numericKeyboardIds) shouldBe "number_t9_right"
+        NumberPageLayout.keyboard("bottom", NumberPageLayout.numericKeyboardIds) shouldBe "number_t9_bottom"
         // 脏值/缺值落到现行默认：0 在下面（面板版式两边其实一致，这里只选主题页）。
         NumberPageLayout.zero(null) shouldBe NumberPageLayout.ZERO_BOTTOM
         NumberPageLayout.zero("weird") shouldBe NumberPageLayout.ZERO_BOTTOM
+        NumberPageLayout.keyboard(null, NumberPageLayout.numericKeyboardIds) shouldBe
+            NumberPageLayout.T9_BOTTOM_KEYBOARD
         NumberPageLayout.t9Keyboard(null) shouldBe NumberPageLayout.T9_BOTTOM_KEYBOARD
         // 显式选了「0 在右边」的老用户仍然拿到右边那页。
         NumberPageLayout.zero(NumberPageLayout.ZERO_RIGHT) shouldBe NumberPageLayout.ZERO_RIGHT
         NumberPageLayout.t9Keyboard("right") shouldBe NumberPageLayout.T9_RIGHT_KEYBOARD
-        // 样式脏值落到横排页。
-        NumberPageLayout.keyboard(null, null, NumberPageLayout.numericKeyboardIds) shouldBe "number"
-        NumberPageLayout.keyboard("weird", "weird", NumberPageLayout.numericKeyboardIds) shouldBe "number"
     }
 
-    test("26 键 123 的默认形态是九宫格面板") {
-        // SmartInputPrefs.numberPageStyle 在「键不存在」时取 DEFAULT_STYLE；默认值只在这里定义一次。
+    test("123 恒走九宫格面板：旧的「横排数字页」偏好不再有形态入口") {
+        // 设置里的「全键盘 123」切换项已删除，形态只在这里定义一次。
         NumberPageLayout.DEFAULT_STYLE shouldBe NumberPageLayout.STYLE_T9
-        NumberPageLayout.keyboard(NumberPageLayout.DEFAULT_STYLE, "right", NumberPageLayout.numericKeyboardIds) shouldBe
+        // 读取口径不再接受形态参数：无论零位置怎么选，选中的都是九宫格页。
+        NumberPageLayout.keyboard("right", NumberPageLayout.numericKeyboardIds) shouldBe
             NumberPageLayout.T9_RIGHT_KEYBOARD
-        // 显式选过横排的用户仍然拿到横排页。
-        NumberPageLayout.keyboard(NumberPageLayout.STYLE_ROW, "right", NumberPageLayout.numericKeyboardIds) shouldBe
-            NumberPageLayout.ROW_KEYBOARD
+        NumberPageLayout.keyboard("bottom", NumberPageLayout.numericKeyboardIds) shouldBe
+            NumberPageLayout.T9_BOTTOM_KEYBOARD
+        // 横排页只剩回退：主题把两页九宫格页都缺掉时才用它，不会打开空键盘。
+        NumberPageLayout.keyboard("right", setOf("default", "number")) shouldBe NumberPageLayout.ROW_KEYBOARD
     }
 
     test("主题缺一页九宫格页时先退到另一页，两页都缺才回退横排页") {
-        NumberPageLayout.keyboard("t9", "right", setOf("number", "number_t9_right")) shouldBe "number_t9_right"
+        NumberPageLayout.keyboard("right", setOf("number", "number_t9_right")) shouldBe "number_t9_right"
         // 只有另一半时用另一页九宫格页：面板照样打得开，不掉回横排旧页。
-        NumberPageLayout.keyboard("t9", "bottom", setOf("number", "number_t9_right")) shouldBe "number_t9_right"
-        NumberPageLayout.keyboard("t9", "right", setOf("number", "number_t9_bottom")) shouldBe "number_t9_bottom"
+        NumberPageLayout.keyboard("bottom", setOf("number", "number_t9_right")) shouldBe "number_t9_right"
+        NumberPageLayout.keyboard("right", setOf("number", "number_t9_bottom")) shouldBe "number_t9_bottom"
         val available = setOf("default", "number")
-        NumberPageLayout.keyboard("t9", "right", available) shouldBe "number"
-        NumberPageLayout.keyboard("t9", "bottom", available) shouldBe "number"
+        NumberPageLayout.keyboard("right", available) shouldBe "number"
+        NumberPageLayout.keyboard("bottom", available) shouldBe "number"
     }
 
     test("九宫格样式的 3x4 数字格：末行固定 . 0 ⌫（0 在 8 正下方）") {
@@ -120,13 +121,14 @@ class NumberPageLayoutTest : FunSpec({
         marks.containsAll(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".")) shouldBe true
     }
 
-    test("按当前形态挑数字页键盘，主题缺页时仍能找到真实存在的那页") {
+    test("按当前 0 位置挑数字页键盘，主题缺页时仍能找到真实存在的那页") {
         val pages = mapOf("default" to letters, "number" to rowPage, "number_t9_right" to t9Page("right"))
-        NumericPageMarks.numericKeyboard(pages, "t9", "right") shouldBe pages["number_t9_right"]
-        NumericPageMarks.numericKeyboard(pages, "row", "right") shouldBe rowPage
-        // 九宫格页缺失：回退到任意真实存在的数字页，而不是 null。
-        NumericPageMarks.numericKeyboard(mapOf("default" to letters, "number" to rowPage), "t9", "bottom") shouldBe rowPage
-        NumericPageMarks.numericKeyboard(mapOf("default" to letters), "t9", "right") shouldBe null
+        NumericPageMarks.numericKeyboard(pages, "right") shouldBe pages["number_t9_right"]
+        // 0 在下面那页缺失：退到存在的那页九宫格页。
+        NumericPageMarks.numericKeyboard(pages, "bottom") shouldBe pages["number_t9_right"]
+        // 九宫格页全部缺失：回退到任意真实存在的数字页，而不是 null。
+        NumericPageMarks.numericKeyboard(mapOf("default" to letters, "number" to rowPage), "bottom") shouldBe rowPage
+        NumericPageMarks.numericKeyboard(mapOf("default" to letters), "right") shouldBe null
     }
 
     test("右列功能键自上而下的顺序与官方一致") {
