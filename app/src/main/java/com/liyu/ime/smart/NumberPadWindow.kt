@@ -20,12 +20,12 @@ import org.kodein.di.instance
 /**
  * 26 键 123 打开的数字面板窗口。
  *
- * 为什么不是主题键盘页：新形态里左侧运算符列要**跨四行数字格、一格四等分**，主题的
- * 网格布局（行高统一、键不可跨行）表达不了；而 `Keyboard` 的九宫格几何属于其他支线
- * 的文件，不能在数字页里另开一套网格。所以这里按用户要求的「专用数字页视图」实现：
- * 键的内容仍从主题的 `number_t9_right` / `number_t9_bottom` 页读取（[NumberPadSpec.from]），
- * 几何与触控由 [NumberPadView] 自绘，输入全部转交给既有通道（`text:` / `KEYCODE_DEL` /
- * `KEYCODE_SPACE` / `KEYCODE_ENTER`），不新增输入逻辑。
+ * 为什么不是主题键盘页：符号条要压在前三行上、四格等分，主题的网格布局（行高统一、
+ * 键不可跨行）表达不了；而 `Keyboard` 的九宫格几何属于其他支线的文件，不能在数字页里
+ * 另开一套网格。所以这里按用户要求的「专用数字页视图」实现：键的内容仍从主题的
+ * `number_t9_right` / `number_t9_bottom` 页读取（[NumberPadSpec.from]），几何与触控由
+ * [NumberPadView] 自绘，输入全部转交给既有通道（`text:` / `KEYCODE_DEL` /
+ * `KEYCODE_SPACE` / `KEYCODE_ENTER` / `symbols` / `emoji`），不新增输入逻辑。
  *
  * 高度：正文取 26 键正文高度 [SmartInputPrefs.referenceKeyboardHeight]，与主键盘
  * 「三行字母 + 一行动作」同一体系，四行合计恰好等于 26 键数字页，绝不会把键盘顶高。
@@ -48,6 +48,7 @@ class NumberPadWindow(di: DI) : BoardWindow.NoBarBoardWindow(di), InputBroadcast
             onDelete = { common.listener.onKey(KeyEvent.KEYCODE_DEL, 0) }
             onLetters = { backToKeyboard() }
             onSymbols = { common.listener.onSmartAction("symbols") }
+            onEmoji = { common.listener.onSmartAction("emoji") }
             onSpace = { common.listener.onKey(KeyEvent.KEYCODE_SPACE, 0) }
             onEnter = { common.listener.onKey(KeyEvent.KEYCODE_ENTER, 0) }
             onLineBreak = { common.listener.onSmartAction(CommonSmartActions.LINE_BREAK) }
@@ -62,7 +63,8 @@ class NumberPadWindow(di: DI) : BoardWindow.NoBarBoardWindow(di), InputBroadcast
 
     override fun onAttached() {
         pad.spec = NumberPadSpec.from(numericThemePage(), theme.presetKeys)
-        pad.enterLabel = enterDisplay.keyLabel
+        // 编辑器有动作时写「发送 / 搜索」，没有动作时写「换行」（主题给的是占位符 `↵`）。
+        pad.enterLabel = NumberPadEnterLabel.of(enterDisplay.keyLabel)
         pad.holdReturnLineBreak = prefs.holdReturnLineBreak
         pad.resetRail()
         root.background = scope.drawable("keyboard_back_color")
@@ -78,14 +80,14 @@ class NumberPadWindow(di: DI) : BoardWindow.NoBarBoardWindow(di), InputBroadcast
     }
 
     override fun onEnterKeyLabelUpdate(label: String) {
-        pad.enterLabel = label
+        pad.enterLabel = NumberPadEnterLabel.of(label)
     }
 
     /**
      * 当前应当采用的数字面板主题页。
      *
-     * 面板版式已固定（0 恒在 8 正下方、末行 `. 0 ⌫`），两页九宫格主题页解析出来的内容等价，
-     * 所以这里按「用户选的那页 → 另一页九宫格页 → 横排页」依次取第一个真实存在的页：
+     * 面板版式已固定（0 恒在 8 正下方、末行「符号 0 .」），两页九宫格主题页解析出来的内容
+     * 等价，所以这里按「用户选的那页 → 另一页九宫格页 → 横排页」依次取第一个真实存在的页：
      * 第三方主题只抄了 `number_t9_right` 时也能拿到自己的键帽文字，不会掉回内置兜底。
      */
     private fun numericThemePage(): TextKeyboard? {
@@ -111,7 +113,7 @@ class NumberPadWindow(di: DI) : BoardWindow.NoBarBoardWindow(di), InputBroadcast
         )
     }
 
-    /** 右列「ABC」：回 26 键字母页，页签与缓存的键盘视图都还在原处。 */
+    /** 左下角「←」：回 26 键字母页，页签与缓存的键盘视图都还在原处。 */
     private fun backToKeyboard() {
         manager.attachWindow(keyboardWindow)
     }

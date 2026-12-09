@@ -166,7 +166,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
     /** 内容居中后的左上角偏移（px）：内容只占视图一部分时，触摸与 keyBounds 都要减掉它。 */
     private var drawingOffsetX=0f
     private var drawingOffsetY=0f
-    /** 数字页预览的运算符列；与实机同一个 [OperatorRail]，预览里固定停在默认的 + − × ÷。 */
+    /** 数字页预览的符号列；与实机同一个 [OperatorRail]，预览里固定停在默认的 `@ % - +`。 */
     private val previewRail = OperatorRail()
     private val density = resources.displayMetrics.density
     private fun dp(value: Float) = value * density
@@ -534,9 +534,10 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
     /**
      * 数字页预览。
      *
-     * **直接复用实机的绘制路径**：[NumberPadGeometry] + [NumberPadPainter]：左侧运算符竖列、
-     * 四行数字格（末行 `. 0 ⌫`，0 在 8 正下方）、右侧功能列 ABC/#+=/空格/回车，键高、间距、
-     * 圆角、字号与 [NumberPadView] 逐格一致。横排数字页已经退休，这里不再有第二套版式。
+     * **直接复用实机的绘制路径**：[NumberPadGeometry] + [NumberPadPainter]：左侧符号条
+     * （`@ % - +`，可上下滑）、四行数字格（末行「符号 0 .」，0 在 8 正下方）、右侧功能列
+     * ⌫/空格/😊/换行、左下角回字母页的 `←`，键高、间距、圆角、字号与 [NumberPadView]
+     * 逐格一致。横排数字页已经退休，这里不再有第二套版式。
      */
     private fun drawNumberPage(canvas: Canvas, top: Float, designWidth: Float, contentBottom: Float,
         gap: Float, keyColor: Int, control: Int, controlInk: Int, ink: Int) {
@@ -558,8 +559,7 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
             controlInk = controlInk,
             density = density,
             scaledDensity = resources.displayMetrics.scaledDensity,
-            spaceLabel = "空格",
-            enterLabel = "↵",
+            enterLabel = NumberPadEnterLabel.DEFAULT,
         )
         canvas.restore()
         // 命中区与键帽同格：预览的 keyBounds 与点按提示仍然可用。
@@ -567,8 +567,9 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
             boxes.add(id to RectF(box.left, box.top + top, box.right, box.bottom + top))
         }
         geometry.digits.forEachIndexed { index, box -> record("numpage:$index", box) }
-        geometry.side.forEachIndexed { index, box -> record("numtail:$index", box) }
+        geometry.bottom.forEachIndexed { index, box -> record("numtail:$index", box) }
         geometry.functions.forEachIndexed { index, box -> record("numfunc:$index", box) }
+        record("numpage:back", geometry.back)
     }
 
     /**
