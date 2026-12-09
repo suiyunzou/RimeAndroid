@@ -42,10 +42,14 @@ class CandidateUi(
     val unrollButton =
         ToolButton(ctx, R.drawable.ic_baseline_expand_more_24, scope).apply {
             visibility = View.INVISIBLE
+            // 竖屏候选条右端的展开/收起箭头：图标容器钉到 38 dp（4 dp 内边距 → 30 dp 绘制、
+            // 可视 V 形约 15 × 9 dp）。不钉住时它跟随栏高被压到 ~17 dp，可视只有 8.7 × 5.7 dp。
+            // 只作用于这一枚按钮，ToolButton 的共用默认值不变。
+            setIconExtentDp(UNROLL_ICON_EXTENT_DP)
         }
 
     /**
-     * 横屏「整行候选行」末端的下拉箭头（微信输入法同机实测 44 × 25 px）。
+     * 横屏「整行候选行」末端的下拉箭头。
      *
      * 与 [unrollButton] 同一个动作（展开候选窗），但只在候选行接管顶栏时出现：那一行里
      * 没有应用图标，也没有右端的圆钮，箭头是唯一的入口。竖屏与工具行状态恒为隐藏。
@@ -73,7 +77,7 @@ class CandidateUi(
             )
             add(
                 unrollButton,
-                lParams(dp(40)) {
+                lParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT) {
                     centerVertically()
                     endOfParent()
                 },
@@ -117,13 +121,28 @@ class CandidateUi(
     }
 
     companion object {
-        /** 箭头所在的触控格宽度（dp）：可视箭头 44 × 25 px，两侧各留一点余量。 */
-        const val CHEVRON_SLOT_DP = 26
+        /**
+         * 箭头所在的触控格宽度（dp）。
+         *
+         * 取 40 dp 而不是箭头本身的宽度：这是 Android 的最小可点尺寸，箭头放大后
+         * 两侧还各余 9.5 dp，点按不会落在候选上。候选条右侧同步让出这一格
+         * （`InputBarDelegate.refreshBarSlots`），最后一枚候选不会被箭头压住。
+         */
+        const val CHEVRON_SLOT_DP = 40
+
+        /**
+         * 竖屏展开按钮的图标容器边长（dp，含 4 dp 内边距）。
+         *
+         * 39 − 2 × 4 = 31 dp 的绘制尺寸（可视 V 形约 15.5 × 9.6 dp），是 [ToolButton]
+         * 共用 24 dp 图标的一档放大；仍收在 40 dp 触控格内，不外扩、不挤占候选。
+         */
+        const val UNROLL_ICON_EXTENT_DP = 39
     }
 }
 
 /**
- * 「展开候选」下拉箭头：单色线稿 V 形，可视尺寸 44 × 25 px（微信输入法同机实测）。
+ * 「展开候选」下拉箭头：单色线稿 V 形，可视
+ * [CandidateChevronGeometry.ARROW_WIDTH_DP] × [CandidateChevronGeometry.ARROW_HEIGHT_DP] dp。
  *
  * 只画图形，点击完全交给 [View] 自己处理；颜色随主题候选文字色走。
  */
@@ -138,7 +157,7 @@ class CandidateDropdownChevron(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = STROKE_DP * density
+        strokeWidth = CandidateChevronGeometry.STROKE_DP * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -152,23 +171,12 @@ class CandidateDropdownChevron(context: Context) : View(context) {
         if (width <= 0 || height <= 0) return
         val cx = width / 2f
         val cy = height / 2f
-        // 可视箭头固定 44 × 25 px，超出的部分（窄面板）按比例收，形状不变。
-        val halfWidth = minOf(ARROW_WIDTH_PX * density / 2f, width / 2f - STROKE_DP * density)
-        val halfHeight = minOf(ARROW_HEIGHT_PX * density / 2f, height / 2f - STROKE_DP * density)
+        val (halfWidth, halfHeight) =
+            CandidateChevronGeometry.halfExtent(width.toFloat(), height.toFloat(), density)
         if (halfWidth <= 0f || halfHeight <= 0f) return
         paint.color = inkColor
-        canvas.drawLine(cx - halfWidth, cy - halfHeight / 2f, cx, cy + halfHeight / 2f, paint)
-        canvas.drawLine(cx, cy + halfHeight / 2f, cx + halfWidth, cy - halfHeight / 2f, paint)
-    }
-
-    private companion object {
-        /** 箭头可视宽度（dp）：44 px / 2.8125 = 15.6 dp。 */
-        const val ARROW_WIDTH_PX = 15.6f
-
-        /** 箭头可视高度（dp）：25 px / 2.8125 = 8.9 dp。 */
-        const val ARROW_HEIGHT_PX = 8.9f
-
-        /** 线宽（dp）：与右端圆钮同一档细线。 */
-        const val STROKE_DP = 1.8f
+        // V 形以 (cx, cy) 为中心上下对称：端点在 cy ∓ halfHeight，谷底在 cy + halfHeight。
+        canvas.drawLine(cx - halfWidth, cy - halfHeight, cx, cy + halfHeight, paint)
+        canvas.drawLine(cx, cy + halfHeight, cx + halfWidth, cy - halfHeight, paint)
     }
 }

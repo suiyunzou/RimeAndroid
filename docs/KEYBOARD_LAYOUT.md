@@ -134,7 +134,7 @@
 
 | 规则 | 当前行为 |
 | --- | --- |
-| 顶栏槽位 | 候选行与工具行是**同一槽位的互斥状态**：横屏有候选时整行交给候选行（应用图标与两枚圆钮一起让位、右端只有 44 × 25 px 下拉箭头），无候选才回到工具行；两态顶栏同为 52 dp，键盘总高与键区上边界逐像素一致（实测 672 px / 键区上边界不变）。候选行首枚为白胶囊 + 绿字 #51A96D、行高 29.5 dp、胶囊左右 11.4 dp、候选间距 27.7 dp |
+| 顶栏槽位 | 候选行与工具行是**同一槽位的互斥状态**：横屏有候选时整行交给候选行（应用图标与两枚圆钮一起让位、右端只有一枚 21 × 6 dp 下拉箭头，触控格 40 dp），无候选才回到工具行；两态顶栏同为 52 dp，键盘总高与键区上边界逐像素一致（实测 672 px / 键区上边界不变）。候选行首枚为白胶囊 + 绿字 #51A96D、行高 29.5 dp、胶囊左右 11.4 dp、候选间距 27.7 dp |
 | 横屏键面字号 | 键面以主题 per-key 字号为准（`default_land` 20 sp，不再被参考图 23 sp 覆盖）：全宽字母墨迹 48–49 px、角标 11 px；悬浮按 16 sp 收一档（墨迹 36 px、角标 9 px）。系数由 `LandscapeShapeState.keyTextScale` 下发，竖屏恒为 1 |
 | 形态可用性 | 分割只在**普通横屏**下生效：九宫格下分割按钮隐藏，且切换到分割的入口一律被挡掉；停在分割态时切到九宫格会自动回落普通。悬浮形态下三枚按钮仍在原位（V1.0.10 起不再收起） |
 | 布局选择 | 横屏沿用用户当前选择（`SmartInputPrefs.layout`）。26 键用户横屏仍是 26 键，九宫格只能由用户自己按「回完整 26 键」进入；主题的 `landscape_keyboard` 变体不会把 26 键换成九宫格页。主题存在 `landscape_keyboard` 时横屏**默认**按主题横屏度量排版（`LandscapeThemeSupport`），用户显式设置「横屏模式」时以用户为准 |
@@ -152,6 +152,44 @@
 | 透明度 | `SmartInputPrefs.floatingPanelAlpha`（默认 80，区间 30–100）只作用于悬浮形态的键盘背景与**键帽底面**，键帽文字与候选栏保持不透明，浮起时字还看得清 |
 
 把手颜色不写死：浅色主题取「比纯白深一档」的浅灰，深色主题取「比键盘底色亮一档」的浅灰；设置页「全键盘布局」（`ReferenceHeightActivity`，同一页也能调数字页形态与底部功能栏）的拖动把手用同一套浅灰白圆点。
+
+## 展开候选窗
+
+点候选条右端的展开按钮（竖屏）或横屏候选行末端的下拉箭头，弹出铺满键区高度的候选面板
+（`candidates/unrolled/window/FlexboxUnrolledCandidateWindow.kt`）。排布口径：
+
+| 规则 | 当前行为 |
+| --- | --- |
+| 条目宽度 | 按候选自身的**自然宽度**排（`flexGrow = 0`、`flexShrink = 0`），不按行等分。短候选（`@gmail.com` 这类）后面不再拖出一条空白 |
+| 行内对齐 | `JustifyContent.FLEX_START`，列表铺满面板宽度（`UnrolledCandidateLayout` 里 RecyclerView 取 `MATCH_PARENT`）：首枚贴面板左缘，末行只剩一枚候选时也不居中 |
+| 相邻间距 | 正文间距 = 2 × 主题 `candidate_padding`；不足 16 dp 时由 `FlexboxHorizontalDecoration` 补格间距（`UnrolledCandidateSpacing.extraGapDp`），左右各补一半。参考主题是 8 dp 内边距，正好 16 dp，不再叠加 |
+| 换行与滚动 | `FlexWrap.WRAP` + 纵向滚动：一屏放不下自动换行，行数超出面板就滚动；每次展开 `resetPosition()` 回到首行 |
+| 长候选 | 不挤压、不截断：`flexShrink = 0` 保留整词宽度，超出面板宽度时由 `AutoScaleTextView`（Proportional）等比缩字；实测 10 字长候选独占一行、整词完整、左对齐 |
+| 面板高度 | 由 `BoardWindowManager` 按键盘区高度铺满（`matchParent`），不随候选数量变化 |
+
+改动前这一层用 `flexGrow = 1f` + `JustifyContent.SPACE_AROUND`，本意是让短候选铺满面板、
+看起来不空；副作用是每行条目被等分拉宽（`@gmail.com` 后面一条空白）、单条目行被居中。
+
+「当初防止下拉后显示不全」具体指哪一次缺陷无法从仓库核实（只有一个导入提交，没有当时的讨论记录）。
+代码里与「显示不全」有关的保护有两处，本次都保留：
+
+1. **不挤压条目**：`flexShrink = 0`（旧版同样是 0）。挤压会把长候选压窄，字被等比缩到看不清。
+2. **不把后续候选藏在屏外**：`FlexWrap.WRAP` + 纵向滚动 + 每次展开 `resetPosition()`。
+
+因此去掉 `flexGrow` / `SPACE_AROUND` 只改变「行内怎么分空白」，不碰这两条，
+不会把「显示不全」带回来。改这一层后要同时看：短候选行、单枚候选的末行、超长候选、竖屏与横屏。
+
+### 展开/收起箭头的尺寸
+
+| 形态 | 控件 | 可视尺寸 | 触控格 |
+| --- | --- | --- | --- |
+| 竖屏候选条右端 | `CandidateUi.unrollButton`（`ToolButton` + `expand_more/less` 矢量图） | 图标容器 39 dp（4 dp 内边距 → 绘制 31 dp，可视 V 形 47 × 29 px @3.0）。不钉住时图标跟随栏高被压到 17 dp、可视只有 26 × 17 px | 40 dp（`dp(40)` + `MATCH_PARENT` 高） |
+| 横屏候选行末端 | `CandidateDropdownChevron`（自绘 V 形） | V 形本体 21 × 6 dp（63 × 18 px @3.0，含 2.4 dp 描边 70 × 25 px）；旧版只画 17.3 × 6.3 dp（52 × 19 px） | 40 dp（`CHEVRON_SLOT_DP`，候选条右侧同步让位；旧版 26 dp） |
+
+竖屏那一枚通过 `ToolButton.setIconExtentDp()` 单独钉尺寸（`adjustViewBounds=false` +
+`FIT_CENTER` + `minWidth/minHeight`）：**只作用于这一枚按钮**，返回键、面板返回键、🐛
+等其它 `ToolButton` 的 24 dp 默认值不变。横屏自绘箭头的高度在旧实现里被 `halfHeight / 2`
+画成声明值的一半（15.6 × 4.45 dp），本轮改为按 21 × 6 dp 显式绘制。
 
 ## 源码入口
 
@@ -175,6 +213,8 @@
 | 设置预览与高度页面 | `smart/SmartKeyboardPreview.kt`、`ReferenceHeightActivity.kt` |
 | 横屏三形态（普通/悬浮/分割、55% 高度、悬浮把手与透明度） | `keyboard/LandscapeShapeGeometry.kt`、`keyboard/LandscapeShapeState.kt`、`bar/ui/LandscapeShapeButtonsUi.kt`、`keyboard/FloatingGripView.kt`、`core/InputView.kt`、`keyboard/KeyboardWindow.kt`、`keyboard/KeyboardView.kt`、`keyboard/KeyView.kt`、`core/TrimeInputMethodService.kt`（`onComputeInsets` / `requestInsetsRefresh`） |
 | 表情、符号与浅色笑脸 | `smart/ReferenceEmojiWindow.kt`、`ExtendedSymbolsWindow.kt`、`ReferenceEmojiIcon.kt` |
+| 展开候选窗排布与间距 | `candidates/unrolled/window/FlexboxUnrolledCandidateWindow.kt`、`candidates/unrolled/UnrolledCandidateLayout.kt`、`candidates/unrolled/decoration/FlexboxHorizontalDecoration.kt`、`candidates/unrolled/UnrolledCandidateSpacing.kt` |
+| 候选条展开箭头（竖屏按钮 / 横屏下拉箭头） | `bar/ui/CandidateUi.kt`（`CandidateDropdownChevron`、`CHEVRON_SLOT_DP`）、`bar/ui/CandidateChevronGeometry.kt`、`bar/InputBarDelegate.kt`（`refreshBarSlots`） |
 | 页面切换 | `window/BoardWindow.kt`、`BoardWindowManager.kt` |
 | 截图提示 | `screenshot/ScreenshotChipView.kt`、`ScreenshotChipController.kt` |
 
