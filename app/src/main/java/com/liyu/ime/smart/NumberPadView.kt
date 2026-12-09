@@ -18,26 +18,29 @@ import kotlin.math.abs
 /**
  * 26 键 123 打开的九宫格数字面板。
  *
- * 布局（与用户截图逐格对应）：
+ * 布局照抄微信输入法的数字面板（唯一依据是用户给的 1080×1018 截图）：
  * ```
  * ┌─────┬─────┬─────┬─────┬─────┐
- * │  +  │  1  │  2  │  3  │ ABC │
+ * │  @  │  1  │  2  │  3  │  ⌫  │
+ * │  %  ├─────┼─────┼─────┼─────┤
+ * │  -  │  4  │  5  │  6  │空格 │
+ * │  +  ├─────┼─────┼─────┼─────┤
+ * │     │  7  │  8  │  9  │ 😊  │
  * ├─────┼─────┼─────┼─────┼─────┤
- * │  −  │  4  │  5  │  6  │ #+= │
- * ├─────┼─────┼─────┼─────┼─────┤
- * │  ×  │  7  │  8  │  9  │空格 │
- * ├─────┼─────┼─────┼─────┼─────┤
- * │  ÷  │  .  │  0  │  ⌫  │  ↵  │
+ * │  ←  │符号 │  0  │  .  │换行 │
  * └─────┴─────┴─────┴─────┴─────┘
  * ```
- * 0 固定在 8 的正下方。左列是一整条可上下拖动的运算符条（4 格与四行数字格逐行对齐），
- * 松手吸附、索引回绕；按下即跟手，拖动不切页。右列是 ABC/#+=/空格/回车四格，四行数字格
- * 因此压满整个正文高度（没有单独的动作行）。键的内容来自主题页（[NumberPadSpec.from]），
- * 这里只负责几何、绘制与触控；**绘制本身**在 [NumberPadPainter] 里，设置页预览共用同一份，
- * 所以「设置里的图」与实机版式不会再分叉。
+ * 左列是一整条可上下拖动的符号条（4 格压在前三行的高度上、内部四等分），松手吸附、索引
+ * 回绕；按下即跟手，拖动不切页。第 4 行最左是回字母页的 `←`（功能键灰底 + 墨色箭头，
+ * 不抄微信的绿底）；中间 3 列 × 4 行是 `1`–`9` 与末行 `符号 0 .`（0 恒在 8 正下方）；
+ * 右列自上而下 `⌫ / 空格 / 😊 / 换行`。四行数字格压满整个正文高度（没有单独的动作行）。
+ *
+ * 键的内容来自主题页（[NumberPadSpec.from]），这里只负责几何、绘制与触控；**绘制本身**在
+ * [NumberPadPainter] 里，设置页预览共用同一份，所以「设置里的图」与实机版式不会再分叉。
  *
  * 所有输入都复用既有通道：文字走 `text:` 智能提交，删除走 `KEYCODE_DEL`（与 26 键同一套
- * 长按连删节拍），空格/回车走 `KEYCODE_SPACE`/`KEYCODE_ENTER`。
+ * 长按连删节拍），空格/回车走 `KEYCODE_SPACE`/`KEYCODE_ENTER`，符号入口与表情入口走
+ * 既有的 `symbols` / `emoji` 动作。
  */
 class NumberPadView(context: Context) : View(context) {
     /** 键位内容；换主题后由窗口重新赋值。 */
@@ -47,8 +50,8 @@ class NumberPadView(context: Context) : View(context) {
             invalidate()
         }
 
-    /** 回车键当前动作（跟随编辑器的「发送/搜索」等）；`↵` 画矢量回车，其它动作照常写字。 */
-    var enterLabel: String = "↵"
+    /** 回车键当前动作（跟随编辑器的「发送/搜索」等）；默认写「换行」。 */
+    var enterLabel: String = NumberPadEnterLabel.DEFAULT
         set(value) {
             field = value
             invalidate()
@@ -61,6 +64,7 @@ class NumberPadView(context: Context) : View(context) {
     var onDelete: () -> Unit = {}
     var onLetters: () -> Unit = {}
     var onSymbols: () -> Unit = {}
+    var onEmoji: () -> Unit = {}
     var onSpace: () -> Unit = {}
     var onEnter: () -> Unit = {}
     var onLineBreak: () -> Unit = {}
@@ -81,8 +85,8 @@ class NumberPadView(context: Context) : View(context) {
 
     private val deleteRepeat = object : Runnable {
         override fun run() {
-            val hit = pressed as? NumberPadHit.Side ?: return
-            if (hit.index != DELETE_SIDE_INDEX) return
+            val hit = pressed as? NumberPadHit.Function ?: return
+            if (hit.index != DELETE_FUNCTION_INDEX) return
             longHandled = true
             onDelete()
             val interval = AppPrefs.defaultInstance().keyboard.repeatInterval.getValue()
@@ -99,8 +103,8 @@ class NumberPadView(context: Context) : View(context) {
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "数字键盘。左列运算符上下拖动可以切换符号；" +
-            "点按输入该符号，长按删除键连续删除。"
+        contentDescription = "数字键盘。左列符号上下拖动可以切换；点按输入符号，" +
+            "长按删除键连续删除，左下角箭头回到字母页。"
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -108,7 +112,7 @@ class NumberPadView(context: Context) : View(context) {
         geometry = NumberPadGeometry(w.toFloat(), h.toFloat(), density)
     }
 
-    /** 面板重新出现时把运算符列放回默认位置。 */
+    /** 面板重新出现时把符号列放回默认位置（`@ % - +`）。 */
     fun resetRail() {
         rail.reset()
         invalidate()
@@ -137,7 +141,6 @@ class NumberPadView(context: Context) : View(context) {
             controlInk = themeColor("off_key_text_color", FALLBACK_OFF_INK),
             density = density,
             scaledDensity = resources.displayMetrics.scaledDensity,
-            spaceLabel = SpaceKeyLabel.script(),
             enterLabel = enterLabel,
         )
     }
@@ -182,7 +185,7 @@ class NumberPadView(context: Context) : View(context) {
                 val hit = pressed
                 if (hit is NumberPadHit.Rail) {
                     if (railDragging) rail.settle()
-                    else onCommit(rail.symbolAtY(downY - g.rail.top, g.railCellHeight))
+                    else onCommit(rail.symbolAt(g.railCellAt(downY)))
                 } else if (hit != null && !longHandled) {
                     if (hit == DELETE_HIT) onDelete() else activate(hit)
                 }
@@ -202,11 +205,15 @@ class NumberPadView(context: Context) : View(context) {
         when (hit) {
             is NumberPadHit.Rail -> Unit
             is NumberPadHit.Digit -> onCommit(spec.digits.getOrNull(hit.index)?.text.orEmpty())
-            is NumberPadHit.Side -> onCommit(spec.side.getOrNull(hit.index)?.text.orEmpty())
-            is NumberPadHit.Function -> when (spec.functions.getOrNull(hit.index)?.kind) {
-                NumberPadKind.LETTERS -> onLetters()
+            is NumberPadHit.Bottom -> when (spec.bottom.getOrNull(hit.index)?.kind) {
                 NumberPadKind.SYMBOLS -> onSymbols()
+                else -> onCommit(spec.bottom.getOrNull(hit.index)?.text.orEmpty())
+            }
+            NumberPadHit.Back -> onLetters()
+            is NumberPadHit.Function -> when (spec.functions.getOrNull(hit.index)?.kind) {
+                NumberPadKind.DELETE -> onDelete()
                 NumberPadKind.SPACE -> onSpace()
+                NumberPadKind.EMOJI -> onEmoji()
                 NumberPadKind.ENTER -> onEnter()
                 else -> Unit
             }
@@ -229,12 +236,14 @@ class NumberPadView(context: Context) : View(context) {
                 val digit = spec.digits.getOrNull(hit.index)?.text?.firstOrNull()?.digitToIntOrNull() ?: 0
                 KeyEvent.KEYCODE_0 + digit
             }
-            is NumberPadHit.Side -> sideFeedbackCode(hit.index)
+            is NumberPadHit.Bottom -> bottomFeedbackCode(hit.index)
             is NumberPadHit.Function -> when (spec.functions.getOrNull(hit.index)?.kind) {
+                NumberPadKind.DELETE -> KeyEvent.KEYCODE_DEL
                 NumberPadKind.SPACE -> KeyEvent.KEYCODE_SPACE
                 NumberPadKind.ENTER -> KeyEvent.KEYCODE_ENTER
                 else -> 0
             }
+            NumberPadHit.Back -> 0
             else -> 0
         }
         if (press) {
@@ -245,30 +254,47 @@ class NumberPadView(context: Context) : View(context) {
         }
     }
 
-    /** 末行三格的按键音：`.`、`0`、`⌫` 各按各自的键码。 */
-    private fun sideFeedbackCode(index: Int): Int = when (index) {
-        DELETE_SIDE_INDEX -> KeyEvent.KEYCODE_DEL
-        SIDE_ZERO_INDEX -> KeyEvent.KEYCODE_0
-        else -> KeyEvent.KEYCODE_PERIOD
+    /** 末行三格的按键音：`符号`、`0`、`.` 各按各自的键码。 */
+    private fun bottomFeedbackCode(index: Int): Int = when (index) {
+        BOTTOM_ZERO_INDEX -> KeyEvent.KEYCODE_0
+        BOTTOM_DOT_INDEX -> KeyEvent.KEYCODE_PERIOD
+        else -> 0
     }
 
     companion object {
-        /** 主标签（数字、末行、运算符）只有一档字号。 */
+        /** 主标签（数字、末行 `.`/`0`）只有一档字号。 */
         const val LABEL_SP = 22f
 
-        /** 右列功能字（ABC / #+= / 空格 / 回车）只有一档字号。 */
+        /** 右列删除键的字号：`⌫` 字形在 20 sp 时约 42 px，正好是参考图里删除图标的高度。 */
         const val FUNCTION_SP = 20f
+
+        /**
+         * 中文功能字（`符号` / `空格` / `换行`，以及编辑器动作 `发送` / `搜索`）的字号。
+         *
+         * 中文的字面高度约占一个 em 的 0.93，参考图里这几个键的墨迹只有 40 px（≈15 sp），
+         * 比数字矮一档；沿用右列的 20 sp 会让它们看起来比数字还大。
+         */
+        const val CJK_SP = 15f
+
+        /** 左列符号条的字号：参考图里 `@` 比数字略矮，20 sp 会顶到数字的字面高度。 */
+        const val RAIL_SP = 18f
 
         private const val LONG_PRESS_MS = 450L
 
-        /** 末行第 2 格是删除键（`. 0 ⌫` 里的 ⌫）。 */
-        const val DELETE_SIDE_INDEX = 2
+        /** 右列第 1 格是删除键（`⌫ / 空格 / 😊 / 换行` 里的 ⌫）。 */
+        const val DELETE_FUNCTION_INDEX = 0
 
-        /** 末行第 1 格是 `0`。 */
-        const val SIDE_ZERO_INDEX = 1
+        /** 右列第 4 格是回车。 */
+        const val ENTER_FUNCTION_INDEX = 3
 
-        private val DELETE_HIT = NumberPadHit.Side(DELETE_SIDE_INDEX)
-        private val ENTER_HIT = NumberPadHit.Function(3)
+        /** 末行第 2 格是 `0`（`符号 0 .`）。 */
+        const val BOTTOM_ZERO_INDEX = 1
+
+        /** 末行第 3 格是 `.`。 */
+        const val BOTTOM_DOT_INDEX = 2
+
+        private val DELETE_HIT = NumberPadHit.Function(DELETE_FUNCTION_INDEX)
+        private val ENTER_HIT = NumberPadHit.Function(ENTER_FUNCTION_INDEX)
 
         private const val FALLBACK_KEY: Int = 0xF4F5F7
         private const val FALLBACK_PRESSED = 0xFFB9C4D2.toInt()
@@ -301,46 +327,77 @@ internal object NumberPadPainter {
         controlInk: Int,
         density: Float,
         scaledDensity: Float,
-        spaceLabel: String,
         enterLabel: String,
     ) {
         val halfX = geometry.gapX / 2f
         val halfY = geometry.gapY / 2f
         val corner = NumberPadGeometry.CORNER_DP * density
-        drawRail(canvas, geometry, rail, controlColor, controlInk, density, scaledDensity, halfX, halfY, corner)
+        drawRail(canvas, geometry, rail, controlColor, controlInk, ink, density, scaledDensity, halfX, corner)
+        // 左下角「←」：功能键灰底 + 墨色箭头（微信是签名绿底，这里不抄）。
+        val back = visual(geometry.back, halfX, halfY)
+        drawCap(canvas, back, pressed == NumberPadHit.Back, true, keyColor, controlColor, pressedColor, corner)
+        if (back.width() > 0f && back.height() > 0f) {
+            ReferenceBackIcon.draw(
+                canvas,
+                back.centerX(),
+                back.centerY(),
+                minOf(16f * density, back.width() * .3f, back.height() * .42f),
+                controlInk,
+            )
+        }
         spec.digits.forEachIndexed { index, slot ->
             val box = geometry.digits.getOrNull(index) ?: return@forEachIndexed
             drawKey(canvas, box, slot.label, pressed == NumberPadHit.Digit(index), false, false,
                 NumberPadView.LABEL_SP, false, keyColor, controlColor, pressedColor, ink, controlInk,
                 density, scaledDensity, halfX, halfY, corner)
         }
-        spec.side.forEachIndexed { index, slot ->
-            val box = geometry.side.getOrNull(index) ?: return@forEachIndexed
-            val label = if (slot.kind == NumberPadKind.DELETE) "⌫" else slot.label
-            drawKey(canvas, box, label, pressed == NumberPadHit.Side(index),
-                slot.kind == NumberPadKind.DELETE, false, NumberPadView.LABEL_SP, false,
+        spec.bottom.forEachIndexed { index, slot ->
+            val box = geometry.bottom.getOrNull(index) ?: return@forEachIndexed
+            // 「符号」是白键帽上的功能字，字号与右列功能键看齐；`0` / `.` 与数字同档。
+            val symbols = slot.kind == NumberPadKind.SYMBOLS
+            drawKey(canvas, box, slot.label, pressed == NumberPadHit.Bottom(index), false, false,
+                if (symbols) NumberPadView.CJK_SP else NumberPadView.LABEL_SP, false,
                 keyColor, controlColor, pressedColor, ink, controlInk,
                 density, scaledDensity, halfX, halfY, corner)
         }
         spec.functions.forEachIndexed { index, slot ->
             val box = geometry.functions.getOrNull(index) ?: return@forEachIndexed
+            val visual = visual(box, halfX, halfY)
+            val pressedNow = pressed == NumberPadHit.Function(index)
+            if (slot.kind == NumberPadKind.EMOJI) {
+                drawCap(canvas, visual, pressedNow, true, keyColor, controlColor, pressedColor, corner)
+                if (visual.width() > 0f && visual.height() > 0f) {
+                    // 表情键沿用 26 键的 ReferenceEmojiIcon：单色描边，不依赖系统的彩色 emoji 字体。
+                    ReferenceEmojiIcon.draw(
+                        canvas,
+                        visual.centerX(),
+                        visual.centerY(),
+                        minOf(18f * density, visual.width() * .42f, visual.height() * .46f),
+                        controlInk,
+                    )
+                }
+                return@forEachIndexed
+            }
             val enter = slot.kind == NumberPadKind.ENTER
             val label = when (slot.kind) {
-                NumberPadKind.SPACE -> spaceLabel
                 NumberPadKind.ENTER -> enterLabel
+                NumberPadKind.DELETE -> "⌫"
                 else -> slot.label
             }
-            drawKey(canvas, box, label, pressed == NumberPadHit.Function(index), true, enter,
-                NumberPadView.FUNCTION_SP, enter, keyColor, controlColor, pressedColor, ink, controlInk,
+            // `⌫` 是功能图标（20 sp），空格 / 换行 / 动作文字是中文（15 sp）。
+            val size = if (slot.kind == NumberPadKind.DELETE) NumberPadView.FUNCTION_SP else NumberPadView.CJK_SP
+            drawKey(canvas, box, label, pressedNow, true, enter,
+                size, false, keyColor, controlColor, pressedColor, ink, controlInk,
                 density, scaledDensity, halfX, halfY, corner)
         }
     }
 
     /**
-     * 运算符竖列：一整块键帽，四格与四行数字格逐行对齐。
+     * 左侧符号条：一整块键帽，四格压在前三行数字格的高度上、内部四等分。
      *
      * 这里**不画**「按住那一格」的 hilited_key_back_color 高亮：用户把它看成白白的选中底，
-     * 拖动时反而像误触。列面滚动本身已经是反馈。
+     * 拖动时反而像误触。列面滚动本身已经是反馈。格与格之间画一条极浅的分隔线，与参考图
+     * 左列「一整块灰底被三条细线分开」的样子一致。
      */
     private fun drawRail(
         canvas: Canvas,
@@ -348,41 +405,63 @@ internal object NumberPadPainter {
         rail: OperatorRail,
         controlColor: Int,
         controlInk: Int,
+        ink: Int,
         density: Float,
         scaledDensity: Float,
         halfX: Float,
-        halfY: Float,
         corner: Float,
     ) {
         val cells = OperatorRail.VISIBLE_CELLS
         val cellHeight = geometry.railCellHeight
         if (cellHeight <= 0f) return
+        val left = geometry.rail.left + halfX
+        val right = geometry.rail.right - halfX
+        val top = geometry.railTop
+        val bottom = top + cellHeight * cells
+        if (right - left <= 0f || bottom - top <= 0f) return
         paint.style = Paint.Style.FILL
         paint.color = controlColor
-        canvas.drawRoundRect(
-            RectF(
-                geometry.rail.left + halfX,
-                geometry.rail.top + halfY,
-                geometry.rail.right - halfX,
-                geometry.rail.top + cellHeight * cells - halfY,
-            ),
-            corner,
-            corner,
-            paint,
-        )
+        canvas.drawRoundRect(RectF(left, top, right, bottom), corner, corner, paint)
+        paint.color = separatorColor(ink)
+        paint.strokeWidth = SEPARATOR_DP * density
+        for (cell in 1 until cells) {
+            val y = top + cellHeight * cell
+            canvas.drawLine(left, y, right, y, paint)
+        }
         for (cell in 0 until cells) {
-            val top = geometry.rail.top + cell * cellHeight
-            val box = RectF(
-                geometry.rail.left + halfX,
-                top + halfY,
-                geometry.rail.right - halfX,
-                top + cellHeight - halfY,
-            )
-            if (box.height() <= 0f) continue
-            drawCentered(canvas, rail.symbolAt(cell), box, NumberPadView.LABEL_SP, controlInk,
+            val cellTop = top + cellHeight * cell
+            val box = RectF(left, cellTop, right, cellTop + cellHeight)
+            drawCentered(canvas, rail.symbolAt(cell), box, NumberPadView.RAIL_SP, controlInk,
                 false, density, scaledDensity)
         }
     }
+
+    /** 一格的可见键帽：格子四周各缩进半个行缝/列缝（与 26 键的键帽内缩同一套）。 */
+    private fun visual(box: NumberPadBox, halfX: Float, halfY: Float): RectF =
+        RectF(box.left + halfX, box.top + halfY, box.right - halfX, box.bottom - halfY)
+
+    private fun drawCap(
+        canvas: Canvas,
+        visual: RectF,
+        pressedNow: Boolean,
+        function: Boolean,
+        keyColor: Int,
+        controlColor: Int,
+        pressedColor: Int,
+        corner: Float,
+    ) {
+        if (visual.width() <= 0f || visual.height() <= 0f) return
+        paint.style = Paint.Style.FILL
+        paint.color = when {
+            pressedNow -> pressedColor
+            function -> controlColor
+            else -> keyColor
+        }
+        canvas.drawRoundRect(visual, corner, corner, paint)
+    }
+
+    /** 分隔线：墨色压到 ~12% 不透明度，浅色主题是一条比键帽略深的细线，深色主题同理。 */
+    private fun separatorColor(ink: Int): Int = (ink and 0x00FFFFFF) or (0x1E shl 24)
 
     private fun drawKey(
         canvas: Canvas,
@@ -405,19 +484,13 @@ internal object NumberPadPainter {
         corner: Float,
     ) {
         if (label.isEmpty() && !enter) return
-        val visual = RectF(box.left + halfX, box.top + halfY, box.right - halfX, box.bottom - halfY)
+        val visual = visual(box, halfX, halfY)
         if (visual.width() <= 0f || visual.height() <= 0f) return
-        paint.style = Paint.Style.FILL
-        paint.color = when {
-            pressedNow -> pressedColor
-            function -> controlColor
-            else -> keyColor
-        }
-        canvas.drawRoundRect(visual, corner, corner, paint)
+        drawCap(canvas, visual, pressedNow, function, keyColor, controlColor, pressedColor, corner)
         val textColor = if (function) controlInk else ink
         // 与 26 键同一条判据：标签是回车符号就画矢量箭头（大号、不被字号缩），
         // 编辑器要求「发送/搜索」这类文字时照常写字，字号与其它功能键一致。
-        if (enter && (label.isEmpty() || label in RETURN_GLYPHS)) {
+        if (enter && (label.isEmpty() || label in NumberPadEnterLabel.RETURN_GLYPHS)) {
             ReferenceReturnIcon.draw(
                 canvas,
                 visual.centerX(),
@@ -461,6 +534,9 @@ internal object NumberPadPainter {
     /** 键帽文字与键帽边缘之间至少留出的宽度（dp）。 */
     private const val LABEL_INSET_DP = 8f
 
-    /** 这些标签画矢量回车（与 26 键 KeyView 的判据一致）；其它标签（发送/搜索…）照常写字。 */
-    internal val RETURN_GLYPHS = setOf("↵", "⏎", "⤶")
+    /** 符号条格与格之间那条细线的厚度（dp）：参考图里只有 1–2 px，比一条行缝细得多。 */
+    private const val SEPARATOR_DP = 0.5f
+
+    /** 这些标签画矢量回车（与 26 键 KeyView 的判据一致）；符号页也读这一份。 */
+    internal val RETURN_GLYPHS: Set<String> = NumberPadEnterLabel.RETURN_GLYPHS
 }

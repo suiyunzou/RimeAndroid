@@ -14,43 +14,47 @@
 - 截图提示只有缩略图与单行“发送图片”。点击填入当前编辑器，左划关闭；右划、纵向移动和取消不触发发送。
 - 字母、数字、表情和符号页共用主键盘高度，底栏使用主键盘的实际按键视图。切换这些页面时直接替换内容，不对底栏执行滑入或淡出；重复请求当前页面直接返回。
 - 数字页（点 123 进入）与符号页的顶部候选栏都是一条**常用标点条**：横向滚动，一屏约九格，点一下即上屏；顺序按使用频率排（`，。、？！：；""（）《》—…·～` 在前，半角 `,.?!:;"'()-/\@#&*+=%` 在后），滚动后仍可继续向右取用。右端固定一个 **X**（44 dp 宽，contentDescription「隐藏标点条」），点掉后本次页会话不再显示，离开该页或重新打开键盘时恢复。它是**快捷格位**，不是全量标点清单，所以与键帽有重叠；条上的清单按页做差集——数字页排除主题数字页键帽能打的字符，符号页排除 `smart/SymbolPadSpec.kt` 里首页键帽能打的字符，避免同一个标点上下重复出现。点击与字母键一样走面板提交路径（单个标点时按配对规则自动补全另一半）。
-- 标点条**不增加键盘高度**：它占用候选/工具条那一格，高度就是候选栏高度（`InputBarDelegate.themedHeight`），按键区仍是 `keyboardHeight`，数字页、符号页与字母页等高。这些页没有候选可显示，也没有工具栏，因此整格让给标点；左上应用图标在该页收起（那一格并回标点条），左下的 `ABC` 回到字母页。「隐藏输入栏」开启时整条栏（含标点条）一起不显示。
+- 标点条**不增加键盘高度**：它占用候选/工具条那一格，高度就是候选栏高度（`InputBarDelegate.themedHeight`），按键区仍是 `keyboardHeight`，数字页、符号页与字母页等高。这些页没有候选可显示，也没有工具栏，因此整格让给标点；左上应用图标在该页收起（那一格并回标点条），左下的 `←` 回到字母页。「隐藏输入栏」开启时整条栏（含标点条）一起不显示。
 - 表情页与颜文字保持单行，必要时缩小字号；分类栏横向滚动，不通过换行改变布局。
 - 符号页是参考图那种**整键盘页**：顶部标点条 + 四行等宽键帽（数字行 `1`–`0`、符号行 `- / : ~ ( ) … @ “ ”`、标点/功能行 `符号 。 ， 、 ？ ！ . ⌫`、底行 `ABC 😊 12/34 空格 换行`）。四行合计就是键盘正文高度，与 26 键同高、同左右边距、同圆角与行缝；键帽与功能键颜色全部来自当前主题（键帽白、功能键灰、`ABC` 用签名绿 `#51A96D`），深浅主题同一套判据。旧的「四列无键帽网格 + 分类胶囊」已经退休，不再有第二套符号版式。
 
 ## 数字页（九宫格数字面板）
 
-123 键打开的页面**只有一种形态**：九宫格数字面板。设置里的「全键盘 123」（九宫格面板 / 横排数字页）切换项已经删除，形态由用户要求固定下来：
+123 键打开的页面**只有一种形态**：九宫格数字面板，键位与排序照抄微信输入法的数字面板。设置里的「全键盘 123」（九宫格面板 / 横排数字页）切换项已经删除，形态由用户要求固定下来：
 
 - 形态常量只有一处：`NumberPageLayout.DEFAULT_STYLE = STYLE_T9`。旧偏好键 `number_page_style` 保留读取兼容，但**读过即忽略**（`SmartInputPrefs.numberPageStyle` 恒返回 `STYLE_T9`），写过 `row` 的老机器也直接拿到九宫格面板，不会再看到横排页。
-- `SmartInputPrefs.numberPageZero`（`bottom` 默认 / `right`）只作用于九宫格键盘自己的数字页（`T9Window.displayedFunctions`：把右栏的 0 与底排第一格对调）；全键盘 123 的面板固定末行 `. 0 ⌫`，不受这一项影响。这一项的入口只在「九宫格」布局下出现。
+- `SmartInputPrefs.numberPageZero`（`bottom` 默认 / `right`）只作用于九宫格键盘自己的数字页（`T9Window.displayedFunctions`：把右栏的 0 与底排第一格对调）；全键盘 123 的面板固定末行 `符号 0 .`，不受这一项影响。这一项的入口只在「九宫格」布局下出现。
 - 横排页（主题里的 `preset_keyboards.number`）只剩两条回退：主题把两页九宫格页都缺掉时（老主题、被改过的主题副本）用它兜底，以及横屏悬浮面板的 123（换 board 窗口会把悬浮面板整块 detach 掉，只能在同一窗口内切页）。两者都不是用户可选项。
 - 九宫格数字面板是**自绘几何**（`smart/NumberPadSpec.kt` / `NumberPadView.kt` / `NumberPadWindow.kt`）：
-  键位内容仍从主题的 `number_t9_right` / `number_t9_bottom` 读（标签、角标、功能列文案都读 YAML），
-  屏幕上的格子由 `NumberPadGeometry` 自己算——「运算符竖列跨四行、四格高」这种形状主题网格表达不了。
+  键位内容仍从主题的 `number_t9_right` / `number_t9_bottom` 读（数字、`⌫`、`0`、`.`、空格、回车、符号入口的键帽与提交字符），
+  屏幕上的格子由 `NumberPadGeometry` 自己算——「符号条压在数字格前三行上、内部四等分」这种形状主题网格表达不了。
 - 面板几何（`NumberPadGeometry`）：
 
 | 区域 | 几何 |
 | --- | --- |
-| 左列运算符 | 宽 `RAIL_WEIGHT = 1` 个数字格（**与数字格等宽**），与 4 行数字格逐行等高（`gridHeight / 4`，`VISIBLE_CELLS = 4`）；可上下滑动换一格，索引取模，拖过末位回绕到首位。按下即跟手（`DRAG_SLOP_DP = 1`），松手吸附整格；默认顺序 `+ − × ÷` 之后是 `( ) % = / : * #` |
-| 数字格 | 3 列 × 4 行，各 1 格宽（`1 : 1 : 1`）：前 3 行 `1`–`9`，末行固定 `. 0 ⌫`（`0` 在 `8` 正下方，`⌫` 在右下；`NumberPadSpec.from` 按语义归一化，与主题里的键序无关） |
-| 右功能列 | 1 格宽（`FUNCTION_WEIGHT = 1`）× 4 行，自上而下 `ABC / #+= / 空格 / 回车`，与数字格逐行同高同顶；回车画与 26 键一致的 `ReferenceReturnIcon` 大号箭头 |
+| 左列符号条 | 宽 `RAIL_WEIGHT = 1` 个数字格（**与数字格等宽**），只压在前三行的高度上（`RAIL_ROWS = 3`），内部四等分（`(3 行高 − 1 条行缝) / 4`，212 dp 正文时每格约 36.9 dp），格与格之间一条 0.5 dp 细线。可上下滑动换一格，索引取模，拖过末位回绕到首位。按下即跟手（`DRAG_SLOP_DP = 1`），松手吸附整格；默认四格 `@ % - +`，继续上滑依次是 `× ÷ ( ) = / : * #` |
+| 数字格 | 3 列 × 4 行，各 1 格宽（`1 : 1 : 1`）：前 3 行 `1`–`9`，末行固定 `符号 0 .`（`0` 在 `8` 正下方；`NumberPadSpec.from` 按语义归一化，与主题里的键序无关） |
+| 右功能列 | 1 格宽（`FUNCTION_WEIGHT = 1`）× 4 行，自上而下 `⌫ / 空格 / 😊 / 换行`，与数字格逐行同高同顶；`😊` 画 26 键那枚 `ReferenceEmojiIcon`（单色描边，不用微信的脸，也不用系统彩色 emoji） |
+| 左下返回 | 末行最左一格 `←`（`NumberPadHit.Back`）：功能键灰底 + 墨色矢量箭头（`ReferenceBackIcon`）。微信这一格是签名绿底，这里**只抄形状不抄颜色** |
 
-- 整行比例是 **1 : 3 : 1**：左运算符列、三列数字、右功能列各占一格宽，整行铺满面板左右边距（各行左边距 3 dp）。此前左列按 `0.8` 收窄，看起来「左窄右宽」，与微信式九宫格不一致。
+- 整行比例是 **1 : 3 : 1**：左符号列、三列数字、右功能列各占一格宽（1 : 1 : 1 : 1 : 1），整行铺满面板左右边距（各行左边距 3 dp）。此前左列按 `0.8` 收窄，看起来「左窄右宽」，与微信式九宫格不一致；参考图里左右两列同为 181/182 px、三列数字各 209 px，本实现按用户要求保持五列等宽。
 - 右功能列只有**四键**：地球键被有意略过（`NumberPadSpec.slotOf` 对 `IME_switch` / 语言键返回 `null`），
-  回 26 键字母页只走「ABC」，数字页不出现第二种切页入口。
+  回 26 键字母页只走左下角的「←」，数字页不出现第二种切页入口。
 - 面板总高 = 26 键正文高度 + 共享底栏，即主题 248 dp 口径（正文 212 + 底栏 36 =
   `ReferenceQwertyGeometry.DEFAULT_BODY_HEIGHT` + `FOOTER_HEIGHT`）。面板内没有独立动作行：4 行数字格
-  与左右两列各占 1/4 正文高（212 dp 时每键约 51.5 dp）。横屏或矮屏由 `NumberPadHeight.panelHeight` 压正文（不小于 120 dp）且不超过
-  `LandscapeShapeState.bodyBudgetPx`，绝不把键盘顶高。
-- 「ABC」是 `preset_keys.Reference_letters`，`select: .default`（主题里这条 preset 的 `label` 仍写着「简体」，面板不再照抄它，键面固定显示 `ABC`）；`#+=` 是 `Reference_symbols`（进符号页）。
+  与左右两列各占 1/4 正文高（212 dp 时每键约 51.5 dp），左列四格各约 36.9 dp。横屏或矮屏由 `NumberPadHeight.panelHeight` 压正文（不小于 120 dp）且不超过
+  `LandscapeShapeState.bodyBudgetPx`，绝不把键盘顶高（实测两页键盘上沿同为 y = 1432 px @1080×2400）。
+- 键面文字：`符号` 恒写「符号」（主题 preset 里的 `#+=` 不再照抄）、空格恒写「空格」（不跟随简繁，26 键空格才写「简/繁」）、回车默认「换行」，编辑器有动作时照抄「发送 / 搜索 / 前往 / 完成 / 下个 / 上个」（`NumberPadEnterLabel.of`，主题给的占位符 `↵` 归到「换行」）。`#+=`、`ABC`、`简` 三个键不再出现：符号入口在末行，字母页入口在左下角，语言切换仍走 26 键。
+- 字号四档都在 `NumberPadView` 的常量里：数字与 `.`/`0` 22 sp（`LABEL_SP`）、`⌫` 20 sp（`FUNCTION_SP`）、左列符号 18 sp（`RAIL_SP`）、中文功能字 15 sp（`CJK_SP`，`符号 / 空格 / 换行 / 发送`）。中文功能字比数字小一档是照参考图来的：中文墨迹约占 0.93 em，15 sp 时约 43 px，与数字的 47 px 观感齐平。
+- 参考图量测（微信数字面板截图 1080×1018；按 1080p@480 dpi 推断 3.0 px/dp，括号内为 dp）：左右边距 12 px（4），键帽宽 209 px（69.7）数字格 / 181 px（60.3）左列 / 182 px（60.7）右列，横向缝 16–18 px（5.3–6），纵向缝 19–20 px（6.3–6.7），键帽高 136 px（45.3），行距 155 px（51.7），圆角约 14 px（4.7），左列四格各 112 px（37.3）。颜色：键帽 `#FCFCFC`、功能键 `#B6BDC5`、键盘底 `#E2E3E7`、微信返回键 `#1FC891`。本实现保留自己的边距（8 dp，与 26 键同一份 `PAD_DP`）、五列等宽与 7 dp 圆角，其余比例对齐参考图；实测键帽 196×133 px、行距 155 px、左列四格 110.5 px、圆角 16 px。
+- 「←」是面板自带的返回路径（`NumberPadKind.LETTERS`），主题里的 `Reference_letters` 不再进面板；「符号」是 `Reference_symbols`（进符号页），「😊」走 `emoji` 智能动作（进表情页）。
 - 数字页判据只有一处：`NumericPageMarks.pageColumns(labels, columns, hasBackspace)`。十列且首十个键帽是 `1`…`0` 为横排页；三列、前九个是 `1`…`9`、前十二个里有 `0` 和删除键为九宫格样式页。`Keyboard`（运行时键位与 `showsPunctuationStrip`）、`NumericPageMarks`（主题数据与标点条差集）、`InputBarDelegate`（标点条内容）三处共用，普通三列字母键盘不会被误判。
 - `.` 与 `0` 与其它数字键走同一条提交路径（`KeyAction` 内联 `commit`），按键音走 `InputFeedbackManager.keyPressSound(0)` 的系统按键音、触感走 `KEYBOARD_TAP`，不会静音。
 - 数字页也参与语言保持：`KeyboardLanguagePolicy` 把数字页当数字页，切进切出都不改中英状态；编辑器 `inputType` 为数字/电话/日期时仍按原逻辑进横排页（编辑器要求，不属于用户可选形态）。
 
 ## 符号页
 
-`#+=`（数字面板右列）与九宫格键盘的「符」键打开符号页，形态是参考图那种整键盘：
+数字面板末行的「符号」与九宫格键盘的「符」键打开符号页，形态是参考图那种整键盘：
 
 | 行 | 键 |
 | --- | --- |
@@ -69,7 +73,7 @@
 「按键」页按官方顺序分四组，每组的选项都有运行时读取点：
 
 - 长按：`holdReturnLineBreak`（默认开，长按回车换行；点按仍走编辑器动作）与 `CursorGesturePrefs.enabled`（长按字母移动光标）。接管判定收敛在 `HoldReturnPolicy.takesOver`，主题自己给回车配了长按动作时让给主题。
-- 数字键：只剩 `numberPageZero`（0 在右 / 在下）这一项；「全键盘 123」（横排 / 九宫格面板）选项已删除，123 恒开九宫格数字面板。0 的位置只在**九宫格键盘自己的数字页**下出现——全键盘 123 的面板固定末行 `. 0 ⌫`，所以其余情况不显示这一行，避免留一个无效开关。九宫格键盘的数字页按它摆放：默认「在下面」把右栏的 0 与底排第一格对调（`T9Window.displayedFunctions`）。旧的 `number_page_style` 偏好读过即忽略，不再有运行时读取点。
+- 数字键：只剩 `numberPageZero`（0 在右 / 在下）这一项；「全键盘 123」（横排 / 九宫格面板）选项已删除，123 恒开九宫格数字面板。0 的位置只在**九宫格键盘自己的数字页**下出现——全键盘 123 的面板固定末行 `符号 0 .`，所以其余情况不显示这一行，避免留一个无效开关。九宫格键盘的数字页按它摆放：默认「在下面」把右栏的 0 与底排第一格对调（`T9Window.displayedFunctions`）。旧的 `number_page_style` 偏好读过即忽略，不再有运行时读取点。
 - 拨动输入：`flickDirection`（关闭 / 上拨 / 下拨）、每键自定义绑定，以及方向为关闭时的 `flickBackspaceOnly`（「退格键」开关，默认关）。滑行输入与拨动可以同时开启：竖直快拨走角标，横向轨迹仍按滑行出词（`SmartKeyboardTouchController` 在抬手时先判拨动、再判滑行）。
 - 角标：复用已有的 `AppPrefs.Keyboard.hideKeySymbol` / `hideKeyHint`（`KeyView.drawSymbol` 实时读取）。没有为「角标」新增偏好。
 
@@ -124,7 +128,7 @@
 | 放大头与原键间隔 / 字号 | 8 dp / 33 sp |
 | 高度设置范围 | 144–320，标准值 212，预设 200 / 230 |
 | 数字页标点条 | 与候选栏等高（`InputBarDelegate.themedHeight`），不额外占高度 |
-| 九宫格数字面板 | 与 26 键数字页同高：正文 212 + 底栏 36 = 248 dp（`NumberPadHeight.panelHeight`）；面板内无独立动作行，四行数字格 + 左右两列各占 1/4 正文（212 dp 时每键约 51.5 dp），左右两列各 1 格宽（1 : 3 : 1），不额外增高 |
+| 九宫格数字面板 | 与 26 键数字页同高：正文 212 + 底栏 36 = 248 dp（`NumberPadHeight.panelHeight`）；面板内无独立动作行，四行数字格 + 左右两列各占 1/4 正文（212 dp 时每键约 51.5 dp），左右两列各 1 格宽（1 : 3 : 1），左列符号条四格压在**前三行**的高度上（每格约 36.9 dp，第 4 行最左是回字母页的 `←`），不额外增高 |
 | 符号页 | 四行等高 = 正文 / 4（212 dp 时每行 53 dp、键帽 46 dp）；与 26 键同左右边距 6.5 dp、行缝 7 dp、圆角 8.5 dp，总高与数字页一致 |
 | 九宫格字号三档 | 主标签 22 sp / 功能字 14 sp / 角标 12 sp（`T9Window` 里三个常量，别处不再各写一份） |
 
@@ -213,7 +217,7 @@
 | 顶部栏应用图标与栏左格 | `bar/ui/AppIconButton.kt`、`bar/InputBarDelegate.kt`、`bar/ui/AlwaysUi.kt` |
 | 角标显示规则与颜色 | `smart/KeycapPunctuation.kt`、`keyboard/KeyView.kt`、`smart/KeyBindingHint.kt` |
 | 数字页标点条 | `smart/ReferencePunctuationStrip.kt`、`smart/ReferencePunctuationCatalog.kt`、`bar/InputBarDelegate.kt`（挂在候选栏格位）、`keyboard/Keyboard.kt`（`showsPunctuationStrip`）、`keyboard/KeyboardWindow.kt`（页面信号） |
-| 九宫格数字面板（自绘几何、高度预算、窗口） | `smart/NumberPadSpec.kt`（`NumberPadGeometry`、`NumberPadHeight`）、`smart/NumberPadView.kt`、`smart/NumberPadWindow.kt`、`smart/NumberPageLayout.kt`（`DEFAULT_STYLE`、`keyboard`、`isT9NumberKeyboardId`） |
+| 九宫格数字面板（自绘几何、高度预算、窗口） | `smart/NumberPadSpec.kt`（`NumberPadGeometry`、`NumberPadHeight`、`NumberPadEnterLabel`）、`smart/NumberPadView.kt`、`smart/NumberPadWindow.kt`、`smart/ReferenceBackIcon.kt`、`smart/NumberPageLayout.kt`（`DEFAULT_STYLE`、`keyboard`、`isT9NumberKeyboardId`） |
 | 九宫格字号三档、删除键与角标门控 | `smart/T9Window.kt`（`KEY_LABEL_SP` / `KEY_FUNCTION_SP` / `KEY_HINT_SP`、`backspace()`、`numeric` 分派） |
 | 九宫格拖高命中带与上限 | `smart/T9LayoutPreview.kt`（`HANDLE_FADE_MS`、命中带）、`smart/T9LayoutConfig.kt`（`maxVisibleBottomHeight`、`MAX_BOTTOM_HEIGHT`） |
 | 符号页键位、几何与分类页 | `smart/SymbolPadSpec.kt`（`SymbolPadSpec`、`SymbolPadGeometry`）、`smart/SymbolPadView.kt`（`SymbolPadPainter`）、`smart/SymbolPadWindow.kt` |
