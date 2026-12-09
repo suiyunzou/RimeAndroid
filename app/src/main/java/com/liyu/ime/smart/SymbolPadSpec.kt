@@ -7,17 +7,16 @@ package com.liyu.ime.smart
  * 页面就是参考图那台「整键盘」：顶部一条常用标点条（占候选栏格位，不增高），下面四行
  * 键帽，与 26 键同高、同左右边距、同圆角与行缝：
  * ```
- * ┌────┬────┬────┬────┬────┬────┬────┬────┬────┬────┐
- * │ 1  │ 2  │ 3  │ 4  │ 5  │ 6  │ 7  │ 8  │ 9  │ 0  │
- * ├────┼────┼────┼────┼────┼────┼────┼────┼────┼────┤
- * │ -  │ /  │ :  │ ~  │ (  │ )  │ …  │ @  │ “  │ ”  │
- * ├────┼────┼────┼────┼────┼────┼────┼────┴────┼────┤
- * │符号│ 。 │ ， │ 、 │ ？ │ ！ │ .  │          │ ⌫  │
- * ├────┼────┼────┴────┼────┴────┼────┴─────────┼────┤
- * │ABC │ 😊 │ 12/34   │   空格   │      换行      │    │
- * └────┴────┴─────────┴─────────┴──────────────┴────┘
+ * 1   2   3   4   5   6   7   8   9   0      十键等分整行
+ * -   /   :   ~   (   )   …   @   “   ”      十键等分整行
+ * 符号   。   ，   、   ？   ！   .   ⌫        八键等分整行（符号 / ⌫ 各 1.2 格）
+ * ←   😊   12/34   空格   换行                按权重等分整行
  * ```
- * （ASCII 示意图里的列宽只是示意，实际宽度按 [SymbolPadRow.weights] 铺满整行。）
+ * （每行都从左边距铺到右边距，行内不出现宽度不同的多余空档。）
+ *
+ * 第三行只有八个键，**按权重把整行铺满**，不再沿用十键标准宽：`符号` 与 `⌫` 各 1.2 格、
+ * 六个标点各 1 格（参考图实测 `符号`:`标点`:`⌫` = 135:113:135 px，比例 1.19）。此前这一行
+ * 用十键标准宽，`⌫` 之前会空出约 156 px 的一段，看起来像一块空键。
  *
  * 为什么自绘：同一行里「符号」比标点宽、⌫ 比标点略宽、空格吃掉剩余宽度，主题的等宽网格
  * 表达不了；这里是唯一一份几何，实机 [SymbolPadView] 与设置预览共用同一套权重。
@@ -67,30 +66,15 @@ data class SymbolPadKey(
     val text: String = "",
 )
 
-/** 一行键的宽度策略。 */
-enum class SymbolPadRowWidth {
-    /** 按本行权重铺满左右边距之间（键数多、或本来就有吃剩余宽度的键）。 */
-    FILL,
-
-    /**
-     * 沿用十键行的标准键宽，剩余宽度留在最后一个键之前。
-     *
-     * 参考图的标点行就是这种：`符号` 与 `⌫` 之外的标点和上一行数字一样宽，多出来的宽度
-     * 变成 `⌫` 前面那段空隙；这样同一列上下不会一个宽一个窄。
-     */
-    STANDARD,
-}
-
 /**
- * 一行键，以及每个键相对「一个标准键」的宽度权重。
+ * 一行键，以及每个键相对「一格」的宽度权重。
  *
- * 权重只决定同一行里的相对宽度：几何按 `(行宽 − 行内缝) / 权重之和` 求单位宽，
- * [SymbolPadRowWidth.STANDARD] 行改用十键标准键宽。所有行都恰好从左边距排到右边距。
+ * 权重只决定同一行里的相对宽度：几何按 `(行宽 − 行内缝) / 权重之和` 求一格宽，每行都恰好
+ * 从左边距排到右边距，行内不留整段空档。
  */
 data class SymbolPadRow(
     val weights: List<Float>,
     val keys: List<SymbolPadKey>,
-    val width: SymbolPadRowWidth = SymbolPadRowWidth.FILL,
 ) {
     init {
         require(weights.size == keys.size) { "权重个数必须与键数一致" }
@@ -119,13 +103,12 @@ data class SymbolPadPage(
 
 object SymbolPadSpec {
     /**
-     * ABC 键的签名绿：与首候选胶囊同一个实机取色 `#51A96D`（`CandidateItemUi.PILL_TEXT_COLOR`）。
-     * 深浅主题同值——它是「回字母页」的固定标记，不随主题键色漂移。
+     * 第三行里 `符号` 与 `⌫` 相对标点的宽度倍数。
+     *
+     * 参考图实测 `符号` 135 px、标点 113 px、`⌫` 135 px，比例 1.19 ≈ 1.2；这两个键也是
+     * 整行唯一比标点宽的格子，再大就会出现「一个键顶两个」的宽窄不均。
      */
-    const val LETTERS_GREEN: Int = 0xFF51A96D.toInt()
-
-    /** ABC 键上永远是白字（绿底上对比度足够，深浅主题都认得出）。 */
-    const val LETTERS_INK: Int = 0xFFFFFFFF.toInt()
+    const val FUNCTION_KEY_WEIGHT: Float = 1.2f
 
     /** 分类页第一行承载的分类，顺序即参考图的分类顺序。 */
     val CATEGORY_IDS: List<String> =
@@ -138,16 +121,17 @@ object SymbolPadSpec {
     const val SYMBOL_ROW_SIZE = 10
 
     /**
-     * 底行：ABC（绿）/ 😊 / 12/34 / 空格 / 换行。
+     * 底行：← / 😊 / 12/34 / 空格 / 换行。
      *
-     * 权重按参考图的相对宽度取整：ABC 与 26 键的 123 同宽，空格吃掉剩余宽度，回车与 26 键
+     * 权重按参考图的相对宽度取整：← 与 26 键的 123 同宽，空格吃掉剩余宽度，回车与 26 键
      * 回车比例一致。实测 26 键底行约为 1.5 : 1.5 : 4.5 : 1.85，这里把表情与 12/34 收窄一点，
-     * 让 ABC 保持最显眼的一格。
+     * 让回字母页那一格保持最显眼。
      */
     private val bottomRow: SymbolPadRow = SymbolPadRow(
         weights = listOf(1.5f, 1.2f, 1.1f, 4.5f, 1.9f),
         keys = listOf(
-            SymbolPadKey(SymbolPadKind.LETTERS, "ABC"),
+            // 键面画线稿返回箭头（ReferenceBackIcon），标签只作无障碍与技术回退。
+            SymbolPadKey(SymbolPadKind.LETTERS, "←"),
             SymbolPadKey(SymbolPadKind.EMOJI, "😊"),
             SymbolPadKey(SymbolPadKind.NUMBERS, "12/34"),
             SymbolPadKey(SymbolPadKind.SPACE, "空格"),
@@ -165,8 +149,17 @@ object SymbolPadSpec {
             row(*"1234567890".map { commit(it.toString()) }.toTypedArray()),
             row(*listOf("-", "/", ":", "~", "(", ")", "…", "@", "“", "”").map { commit(it) }.toTypedArray()),
             SymbolPadRow(
-                // 「符号」比标点宽一点，⌫ 与 26 键删除键的比例接近；其余标点等宽。
-                weights = listOf(1.5f, 1f, 1f, 1f, 1f, 1f, 1f, 1.2f),
+                // 八键铺满整行：「符号」与 ⌫ 各 1.2 格（参考图比例），其余六个标点等宽。
+                weights = listOf(
+                    FUNCTION_KEY_WEIGHT,
+                    1f,
+                    1f,
+                    1f,
+                    1f,
+                    1f,
+                    1f,
+                    FUNCTION_KEY_WEIGHT,
+                ),
                 keys = listOf(
                     SymbolPadKey(SymbolPadKind.SYMBOL_CATEGORY, "符号"),
                     commit("。"),
@@ -177,8 +170,6 @@ object SymbolPadSpec {
                     commit("."),
                     SymbolPadKey(SymbolPadKind.DELETE, "⌫"),
                 ),
-                // 标点与上一行数字等宽，多出的宽度留在 ⌫ 之前（参考图就是这样）。
-                width = SymbolPadRowWidth.STANDARD,
             ),
             bottomRow,
         ),
@@ -242,17 +233,16 @@ object SymbolPadSpec {
         val index = pageIndex.coerceIn(0, pageCount - 1)
         val visible = symbols.drop(index * CATEGORY_SYMBOLS)
         val head = mutableListOf(SymbolPadKey(SymbolPadKind.HOME, "‹"))
-        val weights = mutableListOf(1.2f)
+        val weights = mutableListOf(FUNCTION_KEY_WEIGHT)
         categories.forEach { category ->
             head += SymbolPadKey(SymbolPadKind.CATEGORY, category.label, category.id)
             weights += 1f
         }
         head += SymbolPadKey(SymbolPadKind.DELETE, "⌫")
-        weights += 1.2f
+        weights += FUNCTION_KEY_WEIGHT
         return SymbolPadPage(
             rows = listOf(
-                // 分类键行是功能行：九个键按权重铺满，不留首页标点行那种「⌫ 前空隙」，
-                // 否则七个分类与删除键之间会多出一个像空键的洞。
+                // 分类键行也是九个键铺满整行（‹ 与 ⌫ 各 1.2 格），不额外插空位。
                 SymbolPadRow(weights, head),
                 symbolRow(visible, 0),
                 symbolRow(visible, SYMBOL_ROW_SIZE),
@@ -307,29 +297,18 @@ class SymbolPadGeometry(
 
     private val inner: Float = (width - edge * 2).coerceAtLeast(0f)
 
-    /** 十键行的标准键宽：短行（标点行、分类键行）沿用它，剩余宽度留在最后一个键之前。 */
-    private val standardUnit: Float =
-        if (inner > 0f) (inner - gapX * (STANDARD_KEYS - 1)) / STANDARD_KEYS else 0f
-
     /** 一行的每个键帽矩形；行 [index] 越界返回空列表。 */
     fun row(page: SymbolPadPage, index: Int): List<NumberPadBox> {
         val row = page.rows.getOrNull(index) ?: return emptyList()
         val count = row.weights.size
         if (count == 0) return emptyList()
         val total = row.weights.sum()
-        val unit = when (row.width) {
-            SymbolPadRowWidth.STANDARD -> standardUnit
-            SymbolPadRowWidth.FILL ->
-                if (count > 1) (inner - gapX * (count - 1)) / total else inner
-        }
-        val used = total * unit + gapX * (count - 1)
-        // 标准键宽的短行不会自然铺满：多出来的宽度整段留在最后一个键之前，不去拉宽键帽。
-        val trailingGap =
-            if (row.width == SymbolPadRowWidth.STANDARD) (inner - used).coerceAtLeast(0f) else 0f
+        // 每一行都按自己的权重铺满左右边距之间：没有「标准宽行」这种半铺满的形态，
+        // 也就不会在行尾留出一段像空键的洞。
+        val unit = if (count > 1) (inner - gapX * (count - 1)) / total else inner
         var x = edge
         val top = index * rowPitch + gapY / 2f
-        return row.weights.mapIndexed { position, weight ->
-            if (position == count - 1) x += trailingGap
+        return row.weights.map { weight ->
             val keyWidth = unit * weight
             NumberPadBox(x, top, x + keyWidth, top + capHeight).also { x += keyWidth + gapX }
         }
@@ -352,11 +331,8 @@ class SymbolPadGeometry(
     private fun SymbolPadKey.isBlank(): Boolean = kind == SymbolPadKind.COMMIT && text.isEmpty()
 
     companion object {
-        /** 四行：数字 / 符号 / 标点功能 / ABC 与空格回车。 */
+        /** 四行：数字 / 符号 / 标点功能 / 回字母页与空格回车。 */
         const val ROWS = 4
-
-        /** 标准键宽的基准键数：十键一行时每个键的宽度。 */
-        const val STANDARD_KEYS = 10
 
         /** 键帽圆角：与 26 键参考几何同值（`ReferenceQwertyGeometry.RADIUS`）。 */
         const val CORNER_DP = ReferenceQwertyGeometry.RADIUS

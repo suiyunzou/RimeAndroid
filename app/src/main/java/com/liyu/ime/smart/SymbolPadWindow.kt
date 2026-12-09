@@ -125,7 +125,7 @@ class SymbolPadWindow(di: DI) : BoardWindow.NoBarBoardWindow(di), InputBroadcast
         )
     }
 
-    /** 底行「ABC」：回 26 键字母页，页签与缓存的键盘视图都还在原处。 */
+    /** 底行「←」：回 26 键字母页，页签与缓存的键盘视图都还在原处。 */
     private fun backToKeyboard() {
         manager.attachWindow(keyboardWindow)
     }
