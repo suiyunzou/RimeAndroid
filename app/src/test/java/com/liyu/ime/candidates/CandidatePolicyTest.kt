@@ -236,6 +236,18 @@ class CandidatePolicyTest : FunSpec({
         applied shouldBe emptyList()
     }
 
+    test("D 空内容行即使被引擎高亮也不显示（空格提交仍按引擎下标）") {
+        val items = listOf(row("窝", 0), row("\u200b", 1), row("我气", 2))
+        val applied = CandidatePolicy.apply(
+            items,
+            CandidatePolicy.Rules(chineseMode = true, simplified = false, rareDemotion = false),
+            glyphs,
+            highlightedIndex = 1,
+        )
+        texts(applied) shouldContainExactly listOf("窝", "我气")
+        indexes(applied) shouldContainExactly listOf(0, 2)
+    }
+
     test("D 没有空内容行时保持原列表实例（规则全关路径不复制）") {
         val items = listOf(row("窝", 0), row("我气", 1))
         CandidatePolicy.apply(items, CandidatePolicy.Rules.NONE, glyphs)
