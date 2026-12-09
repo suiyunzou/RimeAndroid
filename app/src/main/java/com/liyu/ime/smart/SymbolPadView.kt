@@ -19,9 +19,12 @@ import kotlin.math.abs
  * 26 键的符号页（`#+=` / T9「符」键打开）：参考图那种「整键盘」。
  *
  * 顶部那条常用标点条不在这里：它占候选栏那一格（`InputBarDelegate`），所以这一页与 26 键
- * 等高。这里只画四行键帽：数字行、符号行、标点/功能行、底行（ABC / 😊 / 12/34 / 空格 / 换行）。
+ * 等高。这里只画四行键帽：数字行、符号行、标点/功能行、底行（← / 😊 / 12/34 / 空格 / 换行）。
  * 键位与宽度权重来自 [SymbolPadSpec]，几何来自 [SymbolPadGeometry]，绘制收在
  * [SymbolPadPainter] 里（实机只有这一份画法）。
+ *
+ * 字形按参考图对齐：数字 20 sp、半角符号 19 sp、中文功能字 16 sp（都比改造前小一档，
+ * 键内留白随之变大），见各 `*_SP` 常量上的实测数字。
  *
  * 输入全部复用既有通道：字符走 `text:` 智能提交（成对符号、语言保持都在那条路径上），
  * 删除走 `KEYCODE_DEL`（与 26 键同一套长按连删节拍），空格/回车走 `KEYCODE_SPACE` /
@@ -258,14 +261,41 @@ class SymbolPadView(context: Context) : View(context) {
     }
 
     companion object {
-        /** 数字键与符号键的主字号（与数字面板同一档）。 */
-        const val LABEL_SP = 22f
+        /**
+         * 数字键的主字号。
+         *
+         * 参考图（微信符号页 / 数字面板）量到数字字高 43.5 px ≈ 14.5 dp，换算成 20 sp；
+         * 本页此前 22 sp，比参考图大约 12%。
+         */
+        const val LABEL_SP = 20f
 
-        /** 底行功能字（ABC / 😊 / 空格 / 换行）的字号。 */
-        const val FUNCTION_SP = 20f
+        /** 半角符号（`- / : ~ ( ) … @ “ ”`）的字号：参考图比数字再小一档。 */
+        const val SYMBOL_SP = 19f
 
-        /** 分类键与「12/34」这类窄键的字号。 */
+        /**
+         * 中文功能字（`符号` / 空格 / 换行 / 搜索）的字号。
+         *
+         * 参考图里这几个字明显比数字小：`符号` 两字宽 85 px，实机 16 sp 量到 91 px、15 sp
+         * 量到 85 px，所以取 15；键内留白因此比原来大一圈。
+         */
+        const val FUNCTION_SP = 15f
+
+        /** 分类键的字号。 */
         const val COMPACT_SP = 15f
+
+        /** 「12/34」上下两行各自：参考图每行墨高约 22 px、两行合起来 49 px。 */
+        const val STACKED_SP = 11f
+
+        /** 表情键里空心圆脸的直径：参考图实测 52 px ≈ 17.5 dp。 */
+        const val EMOJI_DP = 18f
+
+        /**
+         * 回字母页箭头的标称宽度。
+         *
+         * 参考图箭头的墨迹 40 × 24 px（含 5 px 笔画），14 dp 在实机上量到 47 × 31 px，
+         * 12 dp 后是 41 × 26 px，与参考图只差 1–2 px。
+         */
+        const val BACK_ARROW_DP = 12f
 
         private const val LONG_PRESS_MS = 450L
 
@@ -313,9 +343,8 @@ internal object SymbolPadPainter {
             row.keys.forEachIndexed { column, key ->
                 val box = boxes.getOrNull(column) ?: return@forEachIndexed
                 if (key.kind == SymbolPadKind.COMMIT && key.text.isEmpty()) return@forEachIndexed
-                val letter = key.kind == SymbolPadKind.LETTERS
                 val space = key.kind == SymbolPadKind.SPACE
-                val function = key.kind != SymbolPadKind.COMMIT && !letter && !space
+                val function = key.kind != SymbolPadKind.COMMIT && !space
                 val selected = key.kind == SymbolPadKind.CATEGORY && page.categoryId == key.text
                 // 几何给出的矩形就是键帽可见范围：列间缝已经算在 [SymbolPadGeometry.row] 里，
                 // 这里再内缩一次会把缝翻倍（实测 12 px → 24 px、键宽 93 → 80 px）。
@@ -324,17 +353,43 @@ internal object SymbolPadPainter {
                 paint.style = Paint.Style.FILL
                 paint.color = when {
                     pressed == SymbolPadHit(rowIndex, column) -> pressedColor
-                    letter -> SymbolPadSpec.LETTERS_GREEN
                     selected -> keyColor
                     function -> controlColor
                     // 空格与数字/符号一样是白键帽（26 键空格也是白键），不跟着功能键变灰。
                     else -> keyColor
                 }
                 canvas.drawRoundRect(visual, corner, corner, paint)
-                val textColor = when {
-                    letter -> SymbolPadSpec.LETTERS_INK
-                    function -> controlInk
-                    else -> ink
+                val textColor = if (function) controlInk else ink
+                // 「回字母页」与其它功能键同一副灰底墨色，只是把原来那三个字母换成线稿返回箭头。
+                if (key.kind == SymbolPadKind.LETTERS) {
+                    ReferenceBackIcon.draw(
+                        canvas = canvas,
+                        cx = visual.centerX(),
+                        cy = visual.centerY(),
+                        width = minOf(
+                            SymbolPadView.BACK_ARROW_DP * density,
+                            visual.width() * .5f,
+                            visual.height() * .6f,
+                        ),
+                        color = textColor,
+                    )
+                    return@forEachIndexed
+                }
+                // 表情固定画本工程自己的深色空心圆脸（[ReferenceEmojiIcon]），不依赖系统彩色
+                // emoji 字体——有的机型会把它渲染成微信那种实心黄脸。
+                if (key.kind == SymbolPadKind.EMOJI) {
+                    ReferenceEmojiIcon.draw(
+                        canvas = canvas,
+                        cx = visual.centerX(),
+                        cy = visual.centerY(),
+                        size = minOf(
+                            SymbolPadView.EMOJI_DP * density,
+                            visual.width() * .56f,
+                            visual.height() * .56f,
+                        ),
+                        color = textColor,
+                    )
+                    return@forEachIndexed
                 }
                 val label = when (key.kind) {
                     SymbolPadKind.SPACE -> spaceLabel
@@ -358,7 +413,7 @@ internal object SymbolPadPainter {
                         top = "12",
                         bottom = "34",
                         box = visual,
-                        sizeSp = 14f,
+                        sizeSp = SymbolPadView.STACKED_SP,
                         textColor = textColor,
                         bold = false,
                         scaledDensity = scaledDensity,
@@ -366,15 +421,15 @@ internal object SymbolPadPainter {
                     return@forEachIndexed
                 }
                 val sizeSp = when {
-                    letter || key.kind == SymbolPadKind.EMOJI -> SymbolPadView.FUNCTION_SP
-                    key.kind == SymbolPadKind.ENTER -> SymbolPadView.FUNCTION_SP
-                    // 「符号」键比标点宽 1.5 倍，用与符号同一档字号；分类键要挤 7 个，收一档。
-                    key.kind == SymbolPadKind.SYMBOL_CATEGORY -> SymbolPadView.FUNCTION_SP
                     key.kind == SymbolPadKind.SPACE -> SymbolPadView.COMPACT_SP + 2f
+                    // ⌫ 是与半角符号同一档的字形（参考图量到 42 px 高，与 19 sp 相符）。
+                    key.kind == SymbolPadKind.DELETE -> SymbolPadView.SYMBOL_SP
                     key.kind == SymbolPadKind.CATEGORY || key.kind == SymbolPadKind.HOME ->
                         SymbolPadView.COMPACT_SP
                     key.text.length == 1 && key.text[0].isDigit() -> SymbolPadView.LABEL_SP
-                    else -> SymbolPadView.FUNCTION_SP
+                    // 中文功能字（符号 / 换行 / 搜索）比数字小一档，与参考图一致。
+                    key.kind != SymbolPadKind.COMMIT -> SymbolPadView.FUNCTION_SP
+                    else -> SymbolPadView.SYMBOL_SP
                 }
                 NumberPadPainter.drawCentered(
                     canvas = canvas,
@@ -382,7 +437,7 @@ internal object SymbolPadPainter {
                     box = visual,
                     sizeSp = sizeSp,
                     textColor = textColor,
-                    bold = letter || selected,
+                    bold = selected,
                     density = density,
                     scaledDensity = scaledDensity,
                 )
@@ -407,7 +462,8 @@ internal object SymbolPadPainter {
         paint.textAlign = Paint.Align.CENTER
         val size = sizeSp * scaledDensity
         paint.textSize = size
-        val lineHeight = (box.height() / 2f).coerceAtMost(size * 1.05f)
+        // 两行靠得比单倍行距紧：参考图的两行合起来约 49 px，行距约 0.8 倍字高。
+        val lineHeight = (box.height() / 2f).coerceAtMost(size * .8f)
         val offset = (paint.ascent() + paint.descent()) / 2f
         canvas.drawText(top, box.centerX(), box.centerY() - lineHeight / 2f - offset, paint)
         canvas.drawText(bottom, box.centerX(), box.centerY() + lineHeight / 2f - offset, paint)

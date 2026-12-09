@@ -31,7 +31,7 @@ class SymbolPadSpecTest : FunSpec({
         group("signs", "标志娱乐", (1..25).map { "g$it" }),
     )
 
-    test("首页四行：数字行、符号行、标点功能行、ABC/😊/12/34/空格/换行") {
+    test("首页四行：数字行、符号行、标点功能行、←/😊/12/34/空格/换行") {
         val home = SymbolPadSpec.HOME
         home.rows.size shouldBe 4
         home.isHome shouldBe true
@@ -56,7 +56,7 @@ class SymbolPadSpecTest : FunSpec({
             SymbolPadKind.SPACE,
             SymbolPadKind.ENTER,
         )
-        home[3].keys.map { it.label } shouldBe listOf("ABC", "😊", "12/34", "空格", "↵")
+        home[3].keys.map { it.label } shouldBe listOf("←", "😊", "12/34", "空格", "↵")
         // 每行权重个数与键数一致，几何才能铺满。
         home.rows.forEach { row -> row.weights.size shouldBe row.size }
         // 标点条差集的数据来源：首页能直接上屏的字符。
@@ -75,14 +75,17 @@ class SymbolPadSpecTest : FunSpec({
         near(g.capHeight, g.rowPitch - g.gapY) shouldBe true
         near(g.edge, ReferenceQwertyGeometry.EDGE * density) shouldBe true
         // 十键行的标准键宽：与 26 键字母键同宽（1080 px 屏上 93.3 px）。
-        val standardUnit = (width - g.edge * 2 - g.gapX * (SymbolPadGeometry.STANDARD_KEYS - 1)) /
-            SymbolPadGeometry.STANDARD_KEYS
+        val standardUnit = (width - g.edge * 2 - g.gapX * 9) / 10
         (0 until SymbolPadGeometry.ROWS).forEach { index ->
             val boxes = g.row(home, index)
             boxes.size shouldBe home[index].size
             // 左边距、右边距都与 26 键相同，行内没有多余留白。
             near(boxes.first().left, g.edge) shouldBe true
             near(boxes.last().right, width - g.edge) shouldBe true
+            // 行内每一道缝都是同一个 gapX：任何一个键之前都不会攒出一段宽窄不同的空档。
+            boxes.zipWithNext().forEach { (left, right) ->
+                near(right.left - left.right, g.gapX) shouldBe true
+            }
             boxes.forEach { box ->
                 near(box.height, g.capHeight) shouldBe true
                 near(box.top, index * g.rowPitch + g.gapY / 2f) shouldBe true
@@ -95,26 +98,33 @@ class SymbolPadSpecTest : FunSpec({
         digits.zipWithNext().forEach { (left, right) -> near(right.left - left.right, g.gapX) shouldBe true }
         val symbols = g.row(home, 1)
         symbols.all { near(it.width, symbols.first().width) } shouldBe true
-        // 标点行：「符号」1.5 格、标点 1 格、⌫ 1.2 格，键宽与上一行数字**相同**；
-        // 多出来的宽度整段留在 ⌫ 之前（参考图那段空隙），不把标点拉宽。
-        val marks = g.row(home, 2)
-        near(marks[0].width, standardUnit * 1.5f) shouldBe true
-        near(marks[1].width, standardUnit) shouldBe true
-        near(marks.last().width, standardUnit * 1.2f) shouldBe true
-        near(marks[1].width, digits[1].width) shouldBe true
-        (marks[marks.size - 2].right < marks.last().left) shouldBe true
-        (marks.last().left - marks[marks.size - 2].right > g.gapX + 1f) shouldBe true
-        // 标点行内部其余缝仍是同一个 gapX。
-        marks.take(marks.size - 2).zipWithNext().forEach { (left, right) ->
-            near(right.left - left.right, g.gapX) shouldBe true
-        }
-        // 单格宽度与 26 键字母键同一量级（10 键铺满：1080 px 屏约 93 px ≈ 31 dp）。
-        (standardUnit / density >= 30f) shouldBe true
-        // 底行按自己的权重铺满：空格吃掉剩余宽度，比 ABC 宽得多，整行不溢出。
+        // 底行按自己的权重铺满：空格吃掉剩余宽度，比回字母页那格宽得多，整行不溢出。
         val bottom = g.row(home, 3)
         near(bottom.first().left, g.edge) shouldBe true
         near(bottom.last().right, width - g.edge) shouldBe true
         (bottom[3].width > bottom[0].width * 2f) shouldBe true
+    }
+
+    test("标点行八键铺满：符号与 ⌫ 各 1.2 格，⌫ 贴右，行内不留空档") {
+        val density = 3f
+        val width = 1080f
+        val g = SymbolPadGeometry(width, 212f * density, density)
+        val home = SymbolPadSpec.HOME
+        val marks = g.row(home, 2)
+        marks.size shouldBe 8
+        // 首尾贴边，相邻缝都是同一个 gapX：⌫ 之前不再有那一段约 156 px 的空洞。
+        near(marks.first().left, g.edge) shouldBe true
+        near(marks.last().right, width - g.edge) shouldBe true
+        marks.zipWithNext().forEach { (left, right) -> near(right.left - left.right, g.gapX) shouldBe true }
+        // 参考图实测比例 135:113:135 → 「符号」与 ⌫ 各 1.2 格，六个标点等宽。
+        near(marks[0].width / marks[1].width, SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
+        near(marks.last().width / marks[1].width, SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
+        marks.subList(1, 7).all { near(it.width, marks[1].width) } shouldBe true
+        // 标点比十键标准宽：这一行只有八个键，键帽因此被拉宽（参考图 113 px vs 数字 94 px）。
+        val digits = g.row(home, 0)
+        (marks[1].width > digits.first().width * 1.1f) shouldBe true
+        // 宽度差最大也只有 1.2 倍，不会出现「一个键顶两个」的宽窄不均。
+        (marks.maxOf { it.width } / marks.minOf { it.width } < 1.21f) shouldBe true
     }
 
     test("几何：命中按行/列返回，空隙与页外落空") {
@@ -123,8 +133,8 @@ class SymbolPadSpecTest : FunSpec({
         val home = SymbolPadSpec.HOME
         val first = g.row(home, 0).first()
         g.hit(home, first.centerX, first.centerY) shouldBe SymbolPadHit(0, 0)
-        val abc = g.row(home, 3).first()
-        g.hit(home, abc.centerX, abc.centerY) shouldBe SymbolPadHit(3, 0)
+        val back = g.row(home, 3).first()
+        g.hit(home, back.centerX, back.centerY) shouldBe SymbolPadHit(3, 0)
         g.hit(home, -1f, 0f) shouldBe null
         g.hit(home, 0f, 212f * density - 1f) shouldBe null
         // 行缝里不接触摸。

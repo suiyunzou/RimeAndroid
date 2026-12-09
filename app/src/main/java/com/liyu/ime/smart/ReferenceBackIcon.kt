@@ -6,30 +6,35 @@ import android.graphics.Paint
 import android.graphics.Path
 
 /**
- * 数字面板左下角「回字母页」的墨色左箭头。
+ * 「回字母页」的线稿返回箭头（微信符号页那一枚），与折返的回车箭头 [ReferenceReturnIcon]
+ * 不是同一种图形：它是一条横杆加一个向左的尖角，没有折返的短竖。
  *
- * 与 [ReferenceReturnIcon]、[ReferenceEmojiIcon] 同一套画法：纯描边、按宽度等比缩放、
- * 不依赖字体里的 `←` 字形（不同设备的箭头粗细与基线差得很远，字号的自动缩字还会把它压扁）。
- * 比例照参考图量得：箭头宽 : 高 ≈ 1 : 0.63，笔画 ≈ 宽的 7%。
+ * 比例取自参考图实测（箭头 40 × 24 px、笔画 5 px，长宽比 0.6）：这里以 `width` 为箭头的
+ * 标称宽度，`unit = width / 40`，所以半宽 20 unit、半高 12 unit、尖角两臂水平投影 14 unit、
+ * 笔画 5 unit（= 0.125 × 宽度）。键帽宽窄变化时整体等比缩放，不会一根粗一根细。
  */
 object ReferenceBackIcon {
     fun draw(canvas: Canvas, cx: Float, cy: Float, width: Float, color: Int) {
-        val unit = width / 32f
+        if (width <= 0f) return
+        val unit = width / 40f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
             style = Paint.Style.STROKE
-            strokeWidth = 2.4f * unit
+            strokeWidth = 5f * unit
             strokeJoin = Paint.Join.ROUND
             strokeCap = Paint.Cap.ROUND
         }
+        val tipX = cx - 20f * unit
+        val tailX = cx + 20f * unit
+        val shoulderX = tipX + 14f * unit
         val path = Path().apply {
-            // 横杠从右端画到左端，箭头在左端张开。
-            moveTo(cx + 14 * unit, cy)
-            lineTo(cx - 13 * unit, cy)
-            moveTo(cx - 13 * unit, cy)
-            lineTo(cx - 3 * unit, cy - 10 * unit)
-            moveTo(cx - 13 * unit, cy)
-            lineTo(cx - 3 * unit, cy + 10 * unit)
+            // 横杆：从尖角一直拉到右端。
+            moveTo(tipX, cy)
+            lineTo(tailX, cy)
+            // 尖角两臂：上下各 12 unit，与横杆共用同一个圆角接点。
+            moveTo(shoulderX, cy - 12f * unit)
+            lineTo(tipX, cy)
+            lineTo(shoulderX, cy + 12f * unit)
         }
         canvas.drawPath(path, paint)
     }
