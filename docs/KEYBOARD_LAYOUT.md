@@ -164,7 +164,7 @@
 | 行内对齐 | `JustifyContent.FLEX_START`，列表铺满面板宽度（`UnrolledCandidateLayout` 里 RecyclerView 取 `MATCH_PARENT`）：首枚贴面板左缘，末行只剩一枚候选时也不居中 |
 | 相邻间距 | 正文间距 = 2 × 主题 `candidate_padding`；不足 16 dp 时由 `FlexboxHorizontalDecoration` 补格间距（`UnrolledCandidateSpacing.extraGapDp`），左右各补一半。参考主题是 8 dp 内边距，正好 16 dp，不再叠加 |
 | 换行与滚动 | `FlexWrap.WRAP` + 纵向滚动：一屏放不下自动换行，行数超出面板就滚动；每次展开 `resetPosition()` 回到首行 |
-| 长候选 | 不挤压、不截断：`flexShrink = 0` 保留整词宽度，超出面板宽度时由 `AutoScaleTextView`（Proportional）等比缩字 |
+| 长候选 | 不挤压、不截断：`flexShrink = 0` 保留整词宽度，超出面板宽度时由 `AutoScaleTextView`（Proportional）等比缩字；实测 10 字长候选独占一行、整词完整、左对齐 |
 | 面板高度 | 由 `BoardWindowManager` 按键盘区高度铺满（`matchParent`），不随候选数量变化 |
 
 改动前这一层用 `flexGrow = 1f` + `JustifyContent.SPACE_AROUND`，本意是让短候选铺满面板、
@@ -183,8 +183,8 @@
 
 | 形态 | 控件 | 可视尺寸 | 触控格 |
 | --- | --- | --- | --- |
-| 竖屏候选条右端 | `CandidateUi.unrollButton`（`ToolButton` + `expand_more/less` 矢量图） | 图标容器 39 dp（4 dp 内边距 → 绘制 31 dp，可视 V 形约 15.7 × 9.7 dp = 47 × 29 px @3.0）。不钉住时图标跟随栏高被压到 17 dp、可视只有 8.7 × 5.7 dp | 40 dp（`dp(40)` + `MATCH_PARENT` 高） |
-| 横屏候选行末端 | `CandidateDropdownChevron`（自绘 V 形） | 21 × 6 dp（63 × 18 px @3.0），线宽 2.4 dp | 40 dp（`CHEVRON_SLOT_DP`，候选条右侧同步让位） |
+| 竖屏候选条右端 | `CandidateUi.unrollButton`（`ToolButton` + `expand_more/less` 矢量图） | 图标容器 39 dp（4 dp 内边距 → 绘制 31 dp，可视 V 形 47 × 29 px @3.0）。不钉住时图标跟随栏高被压到 17 dp、可视只有 26 × 17 px | 40 dp（`dp(40)` + `MATCH_PARENT` 高） |
+| 横屏候选行末端 | `CandidateDropdownChevron`（自绘 V 形） | V 形本体 21 × 6 dp（63 × 18 px @3.0，含 2.4 dp 描边 70 × 25 px）；旧版只画 17.3 × 6.3 dp（52 × 19 px） | 40 dp（`CHEVRON_SLOT_DP`，候选条右侧同步让位；旧版 26 dp） |
 
 竖屏那一枚通过 `ToolButton.setIconExtentDp()` 单独钉尺寸（`adjustViewBounds=false` +
 `FIT_CENTER` + `minWidth/minHeight`）：**只作用于这一枚按钮**，返回键、面板返回键、🐛
