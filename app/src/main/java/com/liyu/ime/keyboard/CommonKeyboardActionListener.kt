@@ -330,6 +330,23 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             ) {
                 val keyboard = KeyboardWindow.currentKeyboard
                 val text = action.getText(keyboard)
+                // 软键盘的空格是 `send: space`，走 text 通道（onText → simulateKeySequence）
+                // 直接进引擎，不经过 dispatchKey。这里先问一次改写判定：高亮行被大小写归一
+                // 顶替过时，空格与点选提交同一段文字；没有改写时原样走 text 通道，行为不变。
+                // 大写混排期间 ⇧ 是锁定态（`action.code` 仍是空格、`text` 可能为空），
+                // 所以两种形态都算空格。
+                val spaceLike = action.commit.isEmpty() &&
+                    (text == " " || action.code == KeyEvent.KEYCODE_SPACE)
+                if (spaceLike && rime.run { statusCached.isComposing }) {
+                    val corrected = service.spaceCommitCorrection()
+                    if (corrected != null) {
+                        com.liyu.ime.smart.FastTypeTrace.log(
+                            "space commit corrected \"${corrected.take(12)}\"",
+                        )
+                        service.commitTextDroppingComposition(corrected)
+                        return
+                    }
+                }
                 val shouldHandle = when {
                     action.commit.isNotEmpty() -> {
                         if (tryEmailCandidates(action.commit)) {
@@ -762,7 +779,12 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     // 空格与点选必须提交同一段文字：高亮行被「大小写归一」顶替过时，
                     // 显示的是 MacBook，就不能让引擎把 MACBOOK 写上屏。没有改写时
                     // 返回 null，空格照旧走 processKey（无组合时的空格上屏等语义不变）。
-                    if (keyEventCode == KeyEvent.KEYCODE_SPACE && metaState == 0 && statusCached.isComposing) {
+                    // 软键盘的空格走 text 通道（见 handleAction），这里兜住
+                    // `hookShiftSpace` 与按键直发这两条路径。⇧ 锁定是混排打字后的常态，
+                    // 只带 shift 的空格也算普通空格。
+                    val plainSpace = keyEventCode == KeyEvent.KEYCODE_SPACE &&
+                        (metaState == 0 || metaState == KeyEvent.META_SHIFT_ON)
+                    if (plainSpace && statusCached.isComposing) {
                         val corrected = service.spaceCommitCorrection()
                         if (corrected != null) {
                             com.liyu.ime.smart.FastTypeTrace.log(

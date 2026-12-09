@@ -1745,10 +1745,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         if (keyVal.value != RimeKeyMapping.RimeKey_VoidSymbol) {
             val modifiers = KeyModifiers.fromKeyEvent(event)
             // 物理键盘的空格也要和软键盘一致：高亮行被大小写归一顶替过时提交改写文本，
-            // 否则引擎会把它还原成输入原样（`MACBOOK`）。只在按下、无修饰、组合中拦一次；
-            // 没有改写时直接返回 false，仍走原来的 processKey，行为逐位不变。
+            // 否则引擎会把它还原成输入原样（`MACBOOK`）。只在按下、无修饰或只带 shift、
+            // 组合中拦一次；没有改写时直接返回 false，仍走原来的 processKey，行为逐位不变。
             if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_SPACE &&
-                event.metaState == 0 && rime.run { statusCached }.isComposing
+                (event.metaState == 0 || event.metaState == KeyEvent.META_SHIFT_ON) &&
+                rime.run { statusCached }.isComposing
             ) {
                 val corrected = spaceCommitCorrection()
                 if (corrected != null) {

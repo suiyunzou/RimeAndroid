@@ -51,15 +51,18 @@ type EnglishRow =
   引擎当前高亮的中文候选先写进编辑器（`chatgpt` 变成「查推广平台ChatGPT」）。
 - 一次提交整条候选，不残留拼音、不重复上屏。
 - **空格与点选提交同一段文字**。大小写归一行顶替的是引擎行（同一位置、同一宽度），
-  若空格照旧交给引擎，就会出现「看到 `MacBook`、上屏 `MACBOOK`」。按键层在
-  `KEYCODE_SPACE`（无修饰、组合中）时先问一次 `spaceCommitCorrection()`：
+  若空格照旧交给引擎，就会出现「看到 `MacBook`、上屏 `MACBOOK`」。三个入口都先问一次
+  `spaceCommitCorrection()`：
+  - 软键盘的空格是 `send: space`，走 text 通道（`handleAction` → `onText` →
+    `simulateKeySequence`）**不经过 `dispatchKey`**，所以判定放在 `handleAction`；
+    大写混排期间 ⇧ 是锁定态，`action.code == KEYCODE_SPACE` 或文字是空格都算空格。
+  - `hookShiftSpace` / 按键直发走 `dispatchKey`，那里兜一次（`metaState` 只带 shift 也算）。
+  - 物理键盘走 `forwardKeyEvent`，同一个判定（只拦按下）。
   - 高亮行**被改写**且这一帧仍成立（`CandidateContext.isCurrentPage()` 为真、组合对象与
-    方案未变）→ 走与点选相同的 `commitTextDroppingComposition(改写文本)`，空格不再进引擎；
+    方案未变）→ 走 `commitTextDroppingComposition(改写文本)`，空格不再进引擎；
   - 高亮行没被改写、高亮未知（`-1`）、列表刷新中或组合已变 → 返回 `null`，空格照旧
-    `processKey`，**无组合时的空格上屏、shift+空格、符号/数字页的空格等语义逐位不变**。
+    进引擎，**无组合时的空格上屏、shift+空格、符号/数字页的空格等语义逐位不变**。
   - 判定抽成纯函数 `EnglishWordCandidates.spaceCommitText`，由 JVM 单测覆盖三种分支。
-- 物理键盘空格走 `forwardKeyEvent`，用的是同一个判定（只拦按下、无修饰、组合中的一个
-  `KEYCODE_SPACE`），所以外接键盘与软键盘提交同一段文字。
 
 
 ## 数据来源

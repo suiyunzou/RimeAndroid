@@ -553,9 +553,14 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         if (correctedItems.isEmpty()) return null
         val frameCurrent = context.isCurrentPage() &&
             context.matches(rime.run { compositionCached }, rime.run { schemaCached }.schemaId)
-        return EnglishWordCandidates.spaceCommitText(adapter.highlightedIdx, frameCurrent) { index ->
+        val text = EnglishWordCandidates.spaceCommitText(adapter.highlightedIdx, frameCurrent) { index ->
             correctedItems[index]?.directCommit
         }
+        com.liyu.ime.smart.FastTypeTrace.log(
+            "space correction highlighted=${adapter.highlightedIdx} current=$frameCurrent " +
+                "items=${correctedItems.keys} -> ${text}",
+        )
+        return text
     }
 
     /**
