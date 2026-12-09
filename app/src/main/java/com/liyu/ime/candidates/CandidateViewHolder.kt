@@ -38,7 +38,7 @@ class CandidateViewHolder(
      * went down on, so a list update mid-press cannot commit a symbol the user
      * never saw.
      */
-    val actionCommit: String? get() = ui.directCommitForAction()
+    val actionCommit: LocalCommit? get() = ui.directCommitForAction()
 
     fun bind(item: IndexedCandidate) {
         text = item.candidate.text
@@ -56,6 +56,6 @@ class CandidateViewHolder(
             null
         }
         ui.bindSelection(selection)
-        ui.bindDirectCommit(item.directCommit)
+        ui.bindDirectCommit(LocalCommit.of(item))
     }
 }

@@ -520,6 +520,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun onCreate() {
         PinyinTouchCalibration.preload(this)
+        // 英文词索引在这里就开始读：比输入视图创建早一步，冷启动时用户敲到第三个字母
+        // 之前通常已经装好（装载本身是后台线程，失败即空索引，不影响打字）。
+        com.liyu.ime.smart.EnglishWordRegistry.ensureLoaded()
         val smartPrefs = com.liyu.ime.smart.SmartInputPrefs(this)
         // 快速打字追踪与全链路诊断黑匣子在进程启动时按偏好同步（Debug 构建下默认全部开启）。
         com.liyu.ime.smart.FastTypeTrace.setEnabled(smartPrefs.fastTypeTrace)
@@ -1539,11 +1542,52 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         commitTextWithResult(text)
     }
 
+    /**
+     * 本地候选（英文词 / 中英混排 / 大小写归一）上屏：**整段替换**当前组合。
+     *
+     * 与 [commitPanelText] 的唯一区别在 prepare 阶段：那条路会 `commitComposition()`
+     * 先把引擎当前高亮候选写进编辑器，于是 `chatgpt` 上屏会变成「查推广平台ChatGPT」；
+     * 这里改为 [RimeApi.clearComposition]，把整串拼音丢掉再写入候选文字，符合
+     * 「点选英文候选后组合串被整串替换」的约定（见 `docs/specs/english-word-candidates.md`）。
+     *
+     * 与符号面板同一条队列：先清组合再写文本，中间不允许插入别的按键处理。
+     */
+    @androidx.annotation.MainThread
+    fun commitTextDroppingComposition(text: String, onResult: (Boolean) -> Unit = {}) {
+        val sessionId = inputSessionId
+        postRimeJob {
+            if (sessionId != inputSessionId) {
+                onResult(false)
+                return@postRimeJob
+            }
+            clearComposition()
+            com.liyu.core.Rime.enqueueEditorAction {
+                val delivered = runCatching {
+                    if (sessionId == inputSessionId) {
+                        commitText(text)
+                        true
+                    } else {
+                        false
+                    }
+                }.getOrDefault(false)
+                onResult(delivered)
+            }
+        }
+    }
+
     /** Entry point for the keyboard's microphone key (offline ASR overlay). */
     fun toggleVoiceInput() {
         if (!inputDeviceManager.useVirtualKeyboard) return
         inputView?.voiceUi?.toggle()
     }
+
+    /**
+     * 空格键要提交的「大小写归一」文本；没有可改写的高亮行、或这一帧已失效时返回 `null`。
+     *
+     * 按键层拿到非 `null` 就走 [commitTextDroppingComposition]，让空格与点选提交同一段
+     * 文字（见 `docs/specs/english-word-candidates.md`「提交」一节）。
+     */
+    fun spaceCommitOverride(): String? = inputView?.spaceCommitOverride()
 
     private fun commitTextWithResult(text: String): Boolean {
         val ic = currentInputConnection ?: return false
@@ -1700,6 +1744,22 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         val keyVal = KeyValue.fromKeyEvent(event)
         if (keyVal.value != RimeKeyMapping.RimeKey_VoidSymbol) {
             val modifiers = KeyModifiers.fromKeyEvent(event)
+            // 物理键盘的空格也要和软键盘一致：高亮行被大小写归一顶替过时提交改写文本，
+            // 否则引擎会把它还原成输入原样（`MACBOOK`）。只在按下、无修饰或只带 shift、
+            // 组合中拦一次；没有改写时直接返回 false，仍走原来的 processKey，行为逐位不变。
+            if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_SPACE &&
+                (event.metaState == 0 || event.metaState == KeyEvent.META_SHIFT_ON) &&
+                rime.run { statusCached }.isComposing
+            ) {
+                val corrected = spaceCommitOverride()
+                if (corrected != null) {
+                    com.liyu.ime.smart.FastTypeTrace.log(
+                        "hardware space commit corrected \"${corrected.take(12)}\"",
+                    )
+                    commitTextDroppingComposition(corrected)
+                    return true
+                }
+            }
             postEditorJob {
                 processKey(keyVal, modifiers, isVirtual = false)
             }

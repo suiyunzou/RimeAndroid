@@ -168,6 +168,24 @@ class CandidatePolicyTest : FunSpec({
         applied.first().isSynthetic shouldBe true
     }
 
+    test("合成行的纯拉丁候选保留：英文词候选是本地插进来的，不按引擎规则过滤") {
+        val items = listOf(
+            IndexedCandidate.replacing("ChatGPT"),
+            IndexedCandidate.replacing("我的iPhone"),
+            row("work", 0),
+            row("我", 1),
+        )
+        val applied = CandidatePolicy.apply(
+            items,
+            CandidatePolicy.Rules(chineseMode = true, simplified = false, rareDemotion = false),
+            glyphs,
+            highlightedIndex = -1,
+        )
+        // 引擎的 "work" 仍被丢掉；两条本地行一条纯拉丁、一条中英混排都留下。
+        texts(applied) shouldContainExactly listOf("ChatGPT", "我的iPhone", "我")
+        applied.first().dropsComposition shouldBe true
+    }
+
     test("字形表缺失时只有不依赖资产的规则生效") {
         val items = listOf(row("work", 0), row("窩", 1), row("罄", 2))
         val applied = CandidatePolicy.apply(

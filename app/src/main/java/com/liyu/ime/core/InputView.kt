@@ -1621,6 +1621,14 @@ class InputView(
         dismissCandidateActionMenu()
     }
 
+    /**
+     * 空格键的改写提交：当前高亮候选被大小写归一顶替过时返回改写文本，否则 `null`。
+     *
+     * 交给 [com.liyu.ime.core.TrimeInputMethodService.commitTextDroppingComposition] 后与
+     * 点选走完全相同的提交路径，保证「看到什么就上屏什么」。
+     */
+    internal fun spaceCommitOverride(): String? = compactCandidates.spaceCommitOverride()
+
     override fun handleRimeMessage(it: RimeMessage<*>) {
         when (it) {
             is RimeMessage.SchemaMessage -> {

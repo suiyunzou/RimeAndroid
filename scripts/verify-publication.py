@@ -90,6 +90,7 @@ SCRIPTS = {
     "scripts/check-docs-links.py", "scripts/check-repo-rules.py", "scripts/check-assets-consistency.py",
     "scripts/check-static-invariants.py", "scripts/accept-device.py", "scripts/prepare-clipboard-restore.py",
     "scripts/build_emoji_gate.py", "scripts/build_flypy_schema.py", "scripts/compile_emoji_gate.py",
+    "scripts/build_english_word_index.py", "scripts/test_build_english_word_index.py",
     "scripts/compile_ranker_model.py", "scripts/fetch-native-sources.ps1",
     "scripts/gen-candidate-policy-assets.py", "scripts/gen-pinyin-readings.py",
     "scripts/android/GlideStandaloneCheck.kt", "scripts/android/generate_glide_lexicon.py",
