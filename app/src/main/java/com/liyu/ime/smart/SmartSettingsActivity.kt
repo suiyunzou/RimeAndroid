@@ -863,10 +863,20 @@ class SmartSettingsActivity : Activity() {
                         "恢复"){prefs.resetBindings(gestureUp);render()}
                 }
             },LinearLayout.LayoutParams(-1,dp(48)))
-            space();val g=group();row(g,"数字与符号按键","编辑"){choose("选择按键",("1234567890,.!?;:'\"()[]{}-_/@".map{it.toString()}),0){index->chooseBinding("1234567890,.!?;:'\"()[]{}-_/@"[index].toString())}}
+            // 这一行是入口说明：预览里的字母键要能用手指点到才会弹出绑定面板，
+            // 没有它用户只会看到一张不会动的示意图（V1.0.14 精简文案时被删过一次）。
+            space(8);body.addView(text("点按预览中的按键，设置符号、短语或编辑指令。",13f,muted).apply{setPadding(dp(10),dp(6),dp(10),dp(6))})
         }else{
             bindingPreview=null
+            // 方向关闭时预览键盘整块都不渲染，绑定入口也跟着消失：这张卡说明开回来能做什么，并留一颗按钮就地开启。
+            space(12)
+            val closed=group()
+            builder.row(closed,"上拨/下拨已关闭",summary="开启后可在预览键盘上点按按键设置符号与功能")
+            builder.button("开启下拨"){prefs.flickDirection=FlickDirection.DOWN;render()}
         }
+        // 数字与符号按键只管那 10 个数字/标点键，与拨动方向无关，放在 gate 外任何方向都改得到。
+        space();val digits=group()
+        row(digits,"数字与符号按键","编辑"){choose("选择按键",("1234567890,.!?;:'\"()[]{}-_/@".map{it.toString()}),0){index->chooseBinding("1234567890,.!?;:'\"()[]{}-_/@"[index].toString(),digits)}}
 
         space(12);section("退格手势")
         val backspace=group()
@@ -929,33 +939,18 @@ class SmartSettingsActivity : Activity() {
         })
         return trackPreview(view)
     }
-    private fun chooseBinding(key:String){
-        val anchor=bindingPreview?:return
-        val bounds=anchor.keyBounds(key)?:RectF(anchor.width/2f,0f,anchor.width/2f+1,dp(40).toFloat())
+    private fun chooseBinding(key:String,fallbackAnchor:View?=null){
+        val preview=bindingPreview
+        // 预览键盘在方向关闭时不渲染：弹窗改挂到触发它的那一行，入口不会因为没有锚点而失效。
+        val anchor:View=preview?:fallbackAnchor?:return
+        val bounds=if(preview!=null)preview.keyBounds(key)?:RectF(preview.width/2f,0f,preview.width/2f+1,dp(40).toFloat())
+            else RectF(0f,0f,anchor.width.toFloat(),anchor.height.toFloat())
         KeyBindingPopup(this,dark,prefs,key,gestureUp,
-            editPhrase={editBinding(key)},changed={anchor.invalidate()},dismissed={render()}).show(anchor,bounds)
+            editPhrase={editBinding(key)},changed={preview?.invalidate()},dismissed={render()}).show(anchor,bounds)
     }
     private fun editBinding(key:String){
-        val original=prefs.binding(key,gestureUp)
-        val dialog=Dialog(this).apply{requestWindowFeature(Window.FEATURE_NO_TITLE);setCanceledOnTouchOutside(true)}
-        val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(16),dp(16),dp(12));background=rounded(if(dark)0xff38383b.toInt() else 0xfff2f2f6.toInt(),28)}
-        panel.addView(text("${KeyBindingLabels.keyName(key)} ${if(gestureUp)"↑" else "↓"}",20f).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,dp(42)))
-        val input=EditText(this).apply{setSingleLine(false);maxLines=3;filters=arrayOf(android.text.InputFilter.LengthFilter(251));hint="自定义";setHintTextColor(muted);setTextColor(ink);textSize=20f;setPadding(dp(14),dp(7),dp(14),dp(7));background=rounded(selectedColor,24);setText(original?.takeIf{it.startsWith("text:")}?.removePrefix("text:")?:"");contentDescription="手势自定义短语"}
-        panel.addView(input,LinearLayout.LayoutParams(-1,dp(50)).apply{topMargin=dp(10);bottomMargin=dp(12)})
-        val footer=LinearLayout(this)
-        footer.addView(text("取消",19f).apply{gravity=Gravity.CENTER;background=rounded(selectedColor,25);setOnClickListener{dialog.dismiss()}},LinearLayout.LayoutParams(0,dp(44),1f).apply{rightMargin=dp(4)})
-        val done=text("完成",19f).apply{gravity=Gravity.CENTER;background=rounded(selectedColor,25);setOnClickListener{val value=input.text.toString();if(value.isNotEmpty()){prefs.setBinding(key,gestureUp,"text:$value");dialog.dismiss();render()}}}
-        fun updateDone(){done.isEnabled=input.text.isNotEmpty();done.setTextColor(if(done.isEnabled)ink else muted);done.alpha=if(done.isEnabled)1f else 0.55f}
-        input.addTextChangedListener(object:android.text.TextWatcher{
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){updateDone()}
-            override fun afterTextChanged(s:android.text.Editable?){}
-        });updateDone()
-        footer.addView(done,LinearLayout.LayoutParams(0,dp(44),1f).apply{leftMargin=dp(4)})
-        panel.addView(footer);dialog.setContentView(panel);dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        dialog.show();dialog.window?.setLayout((resources.displayMetrics.widthPixels-dp(64)).coerceAtLeast(dp(260)),-2);input.requestFocus()
-        input.post{if(dialog.isShowing)(getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)}
+        // 弹窗本体抽到 [KeyBindingEditor]，与键盘上的长按手势共用同一份实现。
+        KeyBindingEditor.editPhrase(this,prefs,key,gestureUp,dark){render()}
     }
     private var wheelSettingsScroll=0
     private fun wheelPage(){
