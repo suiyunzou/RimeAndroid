@@ -50,19 +50,22 @@ type EnglishRow =
   与符号行的 `commitPanelText` 不同：后者在 prepare 阶段会 `commitComposition()`，那会把
   引擎当前高亮的中文候选先写进编辑器（`chatgpt` 变成「查推广平台ChatGPT」）。
 - 一次提交整条候选，不残留拼音、不重复上屏。
-- **空格与点选提交同一段文字**。大小写归一行顶替的是引擎行（同一位置、同一宽度），
-  若空格照旧交给引擎，就会出现「看到 `MacBook`、上屏 `MACBOOK`」。三个入口都先问一次
-  `spaceCommitCorrection()`：
+- **空格与点选提交同一段文字**，两种情况接管（都要求这一帧仍然成立）：
+  1. **高亮行被大小写归一顶替过** → 提交改写文本，否则会看到 `MacBook`、上屏 `MACBOOK`；
+  2. **第一枚显示行是本地英文注入行**（`index = -1` 且 `dropsComposition`，即英文词 /
+     前缀补全 / 中英混排行）→ 提交它，否则会看到 `ChatGPT`、空格上屏「查推广平台」。
+     符号、日期时间、数字与词联想行**不接管**：`jiahao` 按空格仍提交引擎第一枚。
+  三个入口都先问一次 `spaceCommitOverride()`：
   - 软键盘的空格是 `send: space`，走 text 通道（`handleAction` → `onText` →
     `simulateKeySequence`）**不经过 `dispatchKey`**，所以判定放在 `handleAction`；
     大写混排期间 ⇧ 是锁定态，`action.code == KEYCODE_SPACE` 或文字是空格都算空格。
   - `hookShiftSpace` / 按键直发走 `dispatchKey`，那里兜一次（`metaState` 只带 shift 也算）。
   - 物理键盘走 `forwardKeyEvent`，同一个判定（只拦按下）。
-  - 高亮行**被改写**且这一帧仍成立（`CandidateContext.isCurrentPage()` 为真、组合对象与
-    方案未变）→ 走 `commitTextDroppingComposition(改写文本)`，空格不再进引擎；
-  - 高亮行没被改写、高亮未知（`-1`）、列表刷新中或组合已变 → 返回 `null`，空格照旧
+  - 命中任一情况 → 走 `commitTextDroppingComposition(该行文本)`，空格不再进引擎；
+  - 两种情况都不成立、高亮未知（`-1`）、列表刷新中或组合已变 → 返回 `null`，空格照旧
     进引擎，**无组合时的空格上屏、shift+空格、符号/数字页的空格等语义逐位不变**。
-  - 判定抽成纯函数 `EnglishWordCandidates.spaceCommitText`，由 JVM 单测覆盖三种分支。
+  - 判定抽成纯函数 `EnglishWordCandidates.spaceCommitText` 与
+    `EnglishWordCandidates.firstRowSpaceCommit`，由 JVM 单测覆盖各分支。
 
 
 ## 数据来源

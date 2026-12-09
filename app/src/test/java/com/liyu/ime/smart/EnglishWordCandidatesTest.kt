@@ -194,6 +194,17 @@ class EnglishWordCandidatesTest : FunSpec({
         asked shouldBe false
     }
 
+    test("第一枚是英文注入行时空格提交它；符号行与失效帧不接管") {
+        EnglishWordCandidates.firstRowSpaceCommit(true, true, "ChatGPT") shouldBe "ChatGPT"
+        EnglishWordCandidates.firstRowSpaceCommit(true, true, "我的iPhone") shouldBe "我的iPhone"
+        // 符号/时间/数字联想行不是英文注入行：空格必须回到引擎语义（`jiahao` 仍提交中文）。
+        EnglishWordCandidates.firstRowSpaceCommit(true, false, "+").shouldBeNull()
+        // 帧失效或没有可提交文本：不接管。
+        EnglishWordCandidates.firstRowSpaceCommit(false, true, "ChatGPT").shouldBeNull()
+        EnglishWordCandidates.firstRowSpaceCommit(true, true, null).shouldBeNull()
+        EnglishWordCandidates.firstRowSpaceCommit(true, true, "").shouldBeNull()
+    }
+
     test("真实资产：随包索引存在、可解析，并且与词典推出的条目一致") {
         val index = runCatching { englishIndexFile()?.readLines()?.asSequence() }.getOrNull()
             ?: return@test

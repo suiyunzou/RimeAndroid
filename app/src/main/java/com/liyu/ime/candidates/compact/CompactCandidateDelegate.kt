@@ -124,6 +124,9 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
     /** [correctedItems] 产出时的那一帧；空格提交前用它确认屏幕与引擎没有错位。 */
     private var correctionContext: CandidateContext? = null
 
+    /** 当前实际显示列表的第一枚（空格接管判定用，与屏幕严格同源）。 */
+    private var firstDisplayed: IndexedCandidate? = null
+
     /** 是否已经用掉「首词最多等 [GENERIC_GRACE_MS]」的机会（每个视图一次）。 */
     private var genericGraceSpent = false
 
@@ -450,7 +453,9 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
                 "local rows=${visible.joinToString("|") { "${it.index}:${it.candidate.text}" }}",
             )
         }
-        adapter.updateCandidates(CandidateOrdering.applyEmojiFloor(visible), total, highlighted)
+        val displayed = CandidateOrdering.applyEmojiFloor(visible)
+        firstDisplayed = displayed.firstOrNull()
+        adapter.updateCandidates(displayed, total, highlighted)
     }
 
     /**
@@ -539,28 +544,33 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
     fun candidateGlyphs(): CandidateGlyphs = glyphs.current()
 
     /**
-     * 空格键要提交的「大小写归一」文本；没有可改写的高亮行时返回 `null`。
+     * 空格键要提交的本地行文本；没有可接管的行时返回 `null`。
      *
-     * 大小写归一行顶上的是引擎行（同一位置、同一宽度），而空格提交的是引擎那条原文：
-     * 看到 `MacBook`、空格上屏 `MACBOOK` 就是回归。这里把这种情况交回调用方，由它走与
-     * 点选完全相同的 [com.liyu.ime.core.TrimeInputMethodService.commitTextDroppingComposition]。
+     * 两种情况接管，且都要求**这一帧仍然成立**（屏幕上的还是这帧、组合与方案没变）：
      *
-     * 只有**这一帧仍然成立**（屏幕上的还是这帧、组合与方案没变、高亮已知）时才给出文本；
-     * 列表刷新中或高亮未定时返回 `null`，空格回到改造前的引擎语义，绝不提交没看到的行。
+     * 1. 高亮行被「大小写归一」顶替过 → 提交改写文本，否则会看到 `MacBook`、上屏 `MACBOOK`；
+     * 2. 第一枚显示行是我们注入的英文词/中英混排行（`index = -1` + `dropsComposition`）
+     *    → 提交它，否则会看到 `ChatGPT`、空格却上屏「查推广平台」。
+     *
+     * 符号、日期时间、数字与词联想行**不接管**：它们的空格语义保持改造前（提交引擎第一枚）。
+     * 列表刷新中或高亮未定时一律返回 `null`，空格回到原语义，绝不提交没看到的内容。
      */
-    fun spaceCommitCorrection(): String? {
+    fun spaceCommitOverride(): String? {
         val context = correctionContext ?: return null
-        if (correctedItems.isEmpty()) return null
         val frameCurrent = context.isCurrentPage() &&
             context.matches(rime.run { compositionCached }, rime.run { schemaCached }.schemaId)
-        val text = EnglishWordCandidates.spaceCommitText(adapter.highlightedIdx, frameCurrent) { index ->
+        if (!frameCurrent) return null
+        EnglishWordCandidates.spaceCommitText(adapter.highlightedIdx, true) { index ->
             correctedItems[index]?.directCommit
-        }
-        com.liyu.ime.smart.FastTypeTrace.log(
-            "space correction highlighted=${adapter.highlightedIdx} current=$frameCurrent " +
-                "items=${correctedItems.keys} -> ${text}",
+        }?.let { return it }
+        val first = firstDisplayed
+        val injectedEnglish = first != null &&
+            first.index == IndexedCandidate.SYNTHETIC_INDEX && first.dropsComposition
+        return EnglishWordCandidates.firstRowSpaceCommit(
+            frameCurrent = true,
+            firstRowInjectedEnglish = injectedEnglish,
+            firstRowText = first?.directCommit,
         )
-        return text
     }
 
     /**

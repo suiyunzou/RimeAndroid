@@ -195,6 +195,19 @@ object EnglishWordCandidates {
         corrected: (Int) -> String?,
     ): String? = if (!frameCurrent || highlighted < 0) null else corrected(highlighted)
 
+    /**
+     * 第一枚显示行是本地英文注入行时，空格提交它。
+     *
+     * 只认 `index = -1` 且 `dropsComposition` 的英文词/中英混排行；符号、日期时间、
+     * 数字与词联想行都不是「英文注入」，它们的空格语义保持改造前（提交引擎第一枚）。
+     * 帧不成立时返回 `null`，空格回到引擎语义。
+     */
+    fun firstRowSpaceCommit(
+        frameCurrent: Boolean,
+        firstRowInjectedEnglish: Boolean,
+        firstRowText: String?,
+    ): String? = if (frameCurrent && firstRowInjectedEnglish && !firstRowText.isNullOrEmpty()) firstRowText else null
+
     /** 纯汉字（允许数字、空格、标点外的一个到多个 CJK 字符），长度 1–8。 */
     fun isPureChinese(text: String): Boolean {
         if (text.isEmpty() || text.length > 8) return false

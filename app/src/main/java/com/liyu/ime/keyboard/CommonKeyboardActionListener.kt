@@ -338,7 +338,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 val spaceLike = action.commit.isEmpty() &&
                     (text == " " || action.code == KeyEvent.KEYCODE_SPACE)
                 if (spaceLike && rime.run { statusCached.isComposing }) {
-                    val corrected = service.spaceCommitCorrection()
+                    val corrected = service.spaceCommitOverride()
                     if (corrected != null) {
                         com.liyu.ime.smart.FastTypeTrace.log(
                             "space commit corrected \"${corrected.take(12)}\"",
@@ -785,7 +785,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     val plainSpace = keyEventCode == KeyEvent.KEYCODE_SPACE &&
                         (metaState == 0 || metaState == KeyEvent.META_SHIFT_ON)
                     if (plainSpace && statusCached.isComposing) {
-                        val corrected = service.spaceCommitCorrection()
+                        val corrected = service.spaceCommitOverride()
                         if (corrected != null) {
                             com.liyu.ime.smart.FastTypeTrace.log(
                                 "space commit corrected \"${corrected.take(12)}\"",

@@ -1587,7 +1587,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
      * 按键层拿到非 `null` 就走 [commitTextDroppingComposition]，让空格与点选提交同一段
      * 文字（见 `docs/specs/english-word-candidates.md`「提交」一节）。
      */
-    fun spaceCommitCorrection(): String? = inputView?.spaceCommitCorrection()
+    fun spaceCommitOverride(): String? = inputView?.spaceCommitOverride()
 
     private fun commitTextWithResult(text: String): Boolean {
         val ic = currentInputConnection ?: return false
@@ -1751,7 +1751,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 (event.metaState == 0 || event.metaState == KeyEvent.META_SHIFT_ON) &&
                 rime.run { statusCached }.isComposing
             ) {
-                val corrected = spaceCommitCorrection()
+                val corrected = spaceCommitOverride()
                 if (corrected != null) {
                     com.liyu.ime.smart.FastTypeTrace.log(
                         "hardware space commit corrected \"${corrected.take(12)}\"",
