@@ -75,6 +75,17 @@ class CandidateUi(
                     startOfParent()
                 },
             )
+            // 候选条铺到**面板右缘**：右端按钮改为覆盖层（见下方 add 顺序），末枚候选
+            // 被条自身裁掉半枚、压在箭头底下，不再为了给箭头让位而预留一格空白。
+            // 与微信同机表现一致：横向滑过去就能看到剩下的候选。
+            add(
+                compatView,
+                lParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) {
+                    after(panelBackButton, dp(theme.style.candidatePadding / 2))
+                    endOfParent()
+                },
+            )
+            // 右端按钮都在候选条之后加入，画在条之上：候选从它们下面穿过，命中区仍然归按钮。
             add(
                 unrollButton,
                 lParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT) {
@@ -87,13 +98,6 @@ class CandidateUi(
                 lParams(dp(34)) {
                     centerVertically()
                     before(unrollButton)
-                },
-            )
-            add(
-                compatView,
-                lParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) {
-                    after(panelBackButton, dp(theme.style.candidatePadding / 2))
-                    before(quickReportButton)
                 },
             )
             // 下拉箭头是**覆盖层**，最后加入：画在候选条之上，命中区不被滚动容器吃掉；

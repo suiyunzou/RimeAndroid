@@ -639,10 +639,10 @@ class InputBarDelegate(override val di: DI) :
         } else if (candidateUi.unrollButton.visibility == View.GONE) {
             candidateUi.unrollButton.visibility = unrollVisibilityBeforeRow
         }
-        // 箭头是覆盖层：候选条要在右侧让出它那一格，否则最后一枚候选会被箭头压住。
-        val chevronInset = if (candidateRow) context.dp(CandidateUi.CHEVRON_SLOT_DP) else 0
-        if (candidate.view.paddingRight != chevronInset) {
-            candidate.view.setPadding(0, candidate.view.paddingTop, chevronInset, candidate.view.paddingBottom)
+        // 箭头是覆盖层：候选条**不让位**，候选从箭头下面穿过去，末枚被条自身裁掉半枚
+        // （与微信同机表现一致）。横屏候选行也因此不再预留一格空白。
+        if (candidate.view.paddingRight != 0) {
+            candidate.view.setPadding(0, candidate.view.paddingTop, 0, candidate.view.paddingBottom)
         }
     }
 

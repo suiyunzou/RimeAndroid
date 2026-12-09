@@ -206,38 +206,15 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         object : LinearLayoutManager(context, RecyclerView.HORIZONTAL, false) {
             override fun onLayoutCompleted(state: RecyclerView.State?) {
                 super.onLayoutCompleted(state)
-                hideClippedTrailingCandidate()
                 refreshUnrolled()
                 if (childCount > 0 && !view.canScrollHorizontally(1)) loadMore()
             }
         }
     }
 
-    /**
-     * 只显示**完整**的候选：宽度不够时把右边界外的那一枚整枚隐身。
-     *
-     * 候选条是横向 RecyclerView，末端那枚会被父容器直接裁掉半个字（实测悬浮形态第 3 枚
-     * 「腻害」着墨止于面板右边界）。宁可不显示这一枚，也不显示半枚被切开的字。
-     */
-    private fun hideClippedTrailingCandidate() {
-        val host = view
-        val limit = host.width - host.paddingRight
-        if (limit <= 0) return
-        var hidden = false
-        for (i in 0 until host.childCount) {
-            val child = host.getChildAt(i)
-            if (!hidden && child.right > limit) {
-                child.visibility = android.view.View.INVISIBLE
-                hidden = true
-            } else if (child.visibility == android.view.View.INVISIBLE) {
-                child.visibility = android.view.View.VISIBLE
-            }
-        }
-    }
-
     private fun refreshUnrolled() {
-        // A clipped trailing candidate is still missing from the strip. Include
-        // it in the expanded list, starting at its original engine index.
+        // 只露半枚的那一枚算「没看全」：展开列表从它的引擎下标继续，用户滑过去能看到
+        // 条上被裁掉的那一枚。条本身只裁不藏（见 CandidateUi 的覆盖层说明）。
         val last = layoutManager.findLastCompletelyVisibleItemPosition()
         val offset = unrolledStart(last)
         val emission = generation to offset
