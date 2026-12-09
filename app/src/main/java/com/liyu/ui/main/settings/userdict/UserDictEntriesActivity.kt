@@ -164,6 +164,15 @@ class UserDictEntriesActivity : Activity() {
             },
             LinearLayout.LayoutParams(-1, -2),
         )
+        body.addView(
+            TextView(this).apply {
+                text = "权重越大越靠前；长按词条可删除"
+                textSize = 12.5f
+                setTextColor(palette.muted)
+                setPadding(dp(4), 0, dp(4), dp(6))
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
 
         val status = TextView(this).apply {
             textSize = 13.5f
@@ -342,7 +351,7 @@ class UserDictEntriesActivity : Activity() {
         SettingsDialogs.confirm(
             this,
             "删除这条词条？",
-            "「${entry.text}」编码 ${entry.code}\n\n只删这一条，这本词库的其他词条不动。",
+            "「${entry.text}」 ${entry.code}",
             "删除",
         ) { delete(entry) }
     }
@@ -470,19 +479,14 @@ private class EntriesAdapter(
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
                 setPadding(SettingsPalette.dp(context, 10), 0, SettingsPalette.dp(context, 10), 0)
             }
-        private val remove =
-            TextView(context).apply {
-                text = "删除"
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setPadding(SettingsPalette.dp(context, 12), SettingsPalette.dp(context, 6), SettingsPalette.dp(context, 12), SettingsPalette.dp(context, 6))
-                contentDescription = "删除这条词条"
-                isClickable = true
-                isFocusable = true
-            }
         private val divider = View(context)
 
         init {
+            // 行必须撑满列表宽度，否则右侧「权重」会紧跟在词条后面，而不是贴右边。
+            itemView.layoutParams = RecyclerView.LayoutParams(
+                RecyclerView.LayoutParams.MATCH_PARENT,
+                RecyclerView.LayoutParams.WRAP_CONTENT,
+            )
             val pad = SettingsPalette.dp(context, 16)
             root.orientation = LinearLayout.VERTICAL
             row.orientation = LinearLayout.HORIZONTAL
@@ -500,17 +504,8 @@ private class EntriesAdapter(
             column.addView(code, LinearLayout.LayoutParams(-1, -2))
             row.addView(column, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(weight, LinearLayout.LayoutParams(-2, -2))
-            row.addView(remove, LinearLayout.LayoutParams(-2, -2))
             root.addView(row, LinearLayout.LayoutParams(-1, -2))
             root.addView(divider, LinearLayout.LayoutParams(-1, 1))
-
-            remove.setTextColor(dangerColor(palette))
-            remove.background = SettingsKitDrawables.pressable(
-                context,
-                if (palette.dark) 0x2AE5484D else 0x1FE5484D,
-                SettingsPalette.RADIUS_PILL,
-                0x33E5484D,
-            )
         }
 
         fun bind(
@@ -525,8 +520,11 @@ private class EntriesAdapter(
             weight.setTextColor(palette.muted)
             divider.setBackgroundColor(palette.divider)
             divider.visibility = if (last) View.GONE else View.VISIBLE
-            row.contentDescription = "词条 ${entry.text}，编码 ${entry.code}，${weight.text}"
-            remove.setOnClickListener { onDelete(entry) }
+            row.contentDescription = "词条 ${entry.text}，编码 ${entry.code}，${weight.text}，长按删除"
+            row.setOnLongClickListener {
+                onDelete(entry)
+                true
+            }
         }
     }
 }

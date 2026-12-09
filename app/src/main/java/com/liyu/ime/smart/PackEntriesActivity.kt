@@ -97,7 +97,7 @@ class PackEntriesActivity : SettingsKitActivity() {
         builder.space(12)
         listCard = builder.group()
         builder.space(8)
-        builder.note("删除只改这份词包的本地文件，点「删除」立即生效，无需重启输入法。")
+        builder.note("长按词条删除，立即生效，无需重启输入法。")
         renderList()
     }
 
@@ -232,7 +232,7 @@ class PackEntriesActivity : SettingsKitActivity() {
             value = record?.let { "v${it.version}" } ?: "",
             summary = when {
                 total == 0 -> "这个词包没有词条"
-                query.isBlank() -> "点右侧「删除」逐条移除，立即生效"
+                query.isBlank() -> "权重越大越靠前；长按词条可删除"
                 else -> "搜索「${query.trim()}」的结果"
             },
         )
@@ -279,30 +279,13 @@ class PackEntriesActivity : SettingsKitActivity() {
         entry: PackEntryFile.Entry,
     ) {
         val weight = entry.weight.ifEmpty { "未标注" }
-        val row = ui.row(card, entry.text, summary = "${entry.code}   权重 $weight")
-        row.contentDescription = "词条 ${entry.text} ${entry.code} 权重 $weight"
+        val row = ui.row(card, entry.text, summary = entry.code, value = "权重 $weight")
+        row.contentDescription = "词条 ${entry.text} ${entry.code} 权重 $weight，长按删除"
         row.setOnLongClickListener {
             confirmDelete(entry)
             true
         }
-        row.addView(
-            deleteView(entry),
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
-        )
     }
-
-    private fun deleteView(entry: PackEntryFile.Entry): TextView =
-        TextView(this).apply {
-            text = "删除"
-            textSize = 15f
-            setTextColor(DELETE_COLOR)
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(6), 0, dp(6))
-            isClickable = true
-            isFocusable = true
-            contentDescription = "删除词条 ${entry.text}"
-            setOnClickListener { confirmDelete(entry) }
-        }
 
     /** 删除结果行：成功能说明删了哪条，失败给原因，颜色区分。 */
     private fun statusView(): TextView =

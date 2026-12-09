@@ -27,7 +27,7 @@ class GlassDialog(
     private val dark: Boolean,
 ) : Dialog(context, if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert) {
     internal val palette = Palette.of(dark)
-    private val actionColor = if (dark) 0xFF55DC7D.toInt() else 0xFF168341.toInt()
+    private val actionColor = if (dark) 0xFF55DC7D.toInt() else 0xFF30D958.toInt()
     private val secondaryColor = if (dark) 0xFFB4B4BA.toInt() else 0xFF5F6067.toInt()
     private val density = context.resources.displayMetrics.density
     private val card =

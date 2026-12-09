@@ -13,132 +13,130 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.liyu.ui.settingskit.GlassDialog
+import com.liyu.ui.settingskit.IosSwitchView
 import com.liyu.ui.settingskit.SettingsBuilder
 import com.liyu.ui.settingskit.SettingsKitActivity
 import com.liyu.ui.settingskit.SettingsPalette
 import java.net.URI
 
 /**
- * 「更新来源」管理页：官方清单固定启用，自定义 https 清单按用户顺序排在它前面。
+ * 「更新来源」管理页：官方清单固定启用，自定义 https 清单按用户顺序排在它前面，每条一个开关。
  *
  * ```
  * ‹ 返回            更新来源
+ * 来源
  * ┌──────────────────────────────┐
- * │ 官方清单始终启用，并作为最后一个兜底来源；下面列出的自定义源按顺序优先尝试。│
- * └──────────────────────────────┘
- * 来源顺序
- * ┌──────────────────────────────┐
- * │ 官方清单                       │
- * │ https://raw.githubuser…manifest.json  始终启用 │
+ * │ 官方清单                                    ●─── │
+ * │ https://raw.githubuser…manifest.json             │
  * ├──────────────────────────────┤
- * │ https://example.com/packs…manifest.json  删除 │
- * │ 还没有自定义源，检查更新只使用官方清单。       │
+ * │ https://example.com/packs…manifest.json     ●─── │
  * └──────────────────────────────┘
- * 按上面的顺序逐个尝试：前一个源取不到清单才换下一个，全部失败才会提示更新失败。
+ * 官方源始终兜底；关掉的来源不参与检查，长按可删除。
  * ┌──────────────────────────────┐
  * │            添加来源            │
  * └──────────────────────────────┘
  * ```
  *
- * 存储与尝试顺序的唯一真相是 [PackSources]：本页只做「读列表 → 增删一项 → 整表写回」，
+ * 存储与尝试顺序的唯一真相是 [PackSources]：本页只做「读列表 → 增删一项 / 切开关 → 整表写回」，
  * 从不自己拼地址、也不自己判断可达性。写入失败（非法项、超出上限、磁盘错误）时列表保持
  * 原样并就地提示，不会留下半套设置。
- *
- * 顶栏与其它设置页共用同一套：基类 [SettingsKitActivity] 用
- * `SettingsTopBar.create(this, "更新来源", palette, { finish() })` 建「‹ 返回」胶囊与居中标题，
- * 本页不再自己拼标题栏。
  */
 class PackSourceManagerActivity : SettingsKitActivity() {
     override fun pageTitle(): String = "更新来源"
 
     override fun buildPage(builder: SettingsBuilder) {
         builder.space(7)
-        builder.group().let { card -> explanation(card) }
-        builder.space(12)
-        builder.section("来源顺序")
+        builder.section("来源")
         builder.group().let { card ->
             officialRow(card)
-            val sources = PackSources.readAll(this)
+            val sources = PackSources.readSources(this)
             if (sources.isEmpty()) {
                 divider(card)
                 emptyRow(card)
             } else {
-                for (url in sources) {
+                for (source in sources) {
                     divider(card)
-                    customRow(card, url)
+                    customRow(card, source)
                 }
             }
         }
         builder.space(8)
-        builder.note("按上面的顺序逐个尝试：前一个源取不到清单才换下一个，全部失败才会提示更新失败。")
+        builder.note("官方源始终兜底；关掉的来源不参与检查，长按可删除。")
         builder.space(6)
         builder.button("添加来源") { showAddDialog() }
     }
 
     // ------------------------------------------------------------------ 页面内容
 
-    private fun explanation(card: LinearLayout) {
-        card.addView(
-            TextView(this).apply {
-                text = "官方清单始终启用，并作为最后一个兜底来源；下面列出的自定义源按顺序优先尝试。"
-                textSize = 13.5f
-                setTextColor(palette.muted)
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-            },
-            LinearLayout.LayoutParams(-1, -2),
-        )
-    }
-
-    /** 官方源：只有地址和一个「始终启用」，没有删除入口。 */
+    /** 官方源：地址 + 一个不可关闭的开关。 */
     private fun officialRow(card: LinearLayout) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            contentDescription = "官方清单，始终启用，${PackSources.OFFICIAL}"
-        }
+        val row = row()
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        texts.addView(
-            TextView(this).apply {
-                text = "官方清单"
-                textSize = 16f
-                setTextColor(palette.ink)
-                gravity = Gravity.CENTER_VERTICAL
-            },
-            LinearLayout.LayoutParams(-1, -2),
-        )
+        texts.addView(titleLabel("官方清单"), LinearLayout.LayoutParams(-1, -2))
         texts.addView(urlLabel(PackSources.OFFICIAL, 13f), LinearLayout.LayoutParams(-1, -2))
         row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(
-            TextView(this).apply {
-                text = "始终启用"
-                textSize = 15f
-                setTextColor(palette.muted)
-                setPadding(dp(10), 0, 0, 0)
-            },
-        )
+        row.addView(switchView(checked = true, enabled = false) {}, LinearLayout.LayoutParams(-2, -2))
+        row.contentDescription = "官方清单，始终启用"
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
 
-    /** 一条自定义源：地址（单行、中间省略）+「删除」。 */
-    private fun customRow(card: LinearLayout, url: String) {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(4), dp(8), dp(4))
-            minimumHeight = dp(SettingsPalette.ROW_HEIGHT_DP)
-        }
-        row.addView(
-            urlLabel(url, 15f).apply {
-                setTextColor(palette.ink)
+    /** 一条自定义源：地址 + 开关；长按删除。 */
+    private fun customRow(card: LinearLayout, source: PackSources.Source) {
+        val row = row()
+        val label =
+            urlLabel(source.url, 15f).apply {
+                setTextColor(if (source.enabled) palette.ink else palette.muted)
                 setPadding(0, dp(6), dp(10), dp(6))
-                contentDescription = url
+                contentDescription = source.url
+            }
+        row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(
+            switchView(checked = source.enabled, enabled = true) { checked ->
+                if (!PackSources.setEnabled(this, source.url, checked)) {
+                    toast("保存失败，来源未改动")
+                }
+                rerender()
             },
-            LinearLayout.LayoutParams(0, -2, 1f),
+            LinearLayout.LayoutParams(-2, -2),
         )
-        row.addView(deleteButton(url), LinearLayout.LayoutParams(-2, -2))
+        row.contentDescription = "${source.url}，长按可删除"
+        row.setOnLongClickListener {
+            confirmRemove(source.url)
+            true
+        }
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
     }
+
+    private fun row(): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(4), dp(12), dp(4))
+            minimumHeight = dp(SettingsPalette.ROW_HEIGHT_DP)
+        }
+
+    private fun titleLabel(text: String): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = 16f
+            setTextColor(palette.ink)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+    /** 与设置页同款的开关；[enabled] 为 false 时只显示状态，不可点。 */
+    private fun switchView(
+        checked: Boolean,
+        enabled: Boolean,
+        onChange: (Boolean) -> Unit,
+    ): IosSwitchView =
+        IosSwitchView(this).apply {
+            applyPalette(palette)
+            isChecked = checked
+            isEnabled = enabled
+            isClickable = enabled
+            alpha = if (enabled) 1f else 0.45f
+            if (enabled) setOnCheckedChangeListener { onChange(it) }
+        }
 
     /**
      * 地址行：单行 + 中间省略，完整地址仍在文本与读屏标签里。
@@ -156,20 +154,6 @@ class PackSourceManagerActivity : SettingsKitActivity() {
             ellipsize = TextUtils.TruncateAt.MIDDLE
         }
 
-    private fun deleteButton(url: String): TextView =
-        TextView(this).apply {
-            text = "删除"
-            textSize = 15f
-            setTextColor(dangerColor())
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            minimumWidth = dp(56)
-            contentDescription = "删除来源 $url"
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { removeSource(url) }
-        }
-
     private fun divider(card: LinearLayout) {
         card.addView(
             View(this).apply { setBackgroundColor(palette.divider) },
@@ -180,7 +164,7 @@ class PackSourceManagerActivity : SettingsKitActivity() {
     private fun emptyRow(card: LinearLayout) {
         card.addView(
             TextView(this).apply {
-                text = "还没有自定义源，检查更新只使用官方清单。"
+                text = "还没有自定义源"
                 textSize = 14f
                 setTextColor(palette.muted)
                 setPadding(dp(16), dp(14), dp(16), dp(14))
@@ -189,17 +173,15 @@ class PackSourceManagerActivity : SettingsKitActivity() {
         )
     }
 
-    private fun dangerColor(): Int = if (palette.dark) 0xFFFF8A80.toInt() else 0xFFB12828.toInt()
-
     // ------------------------------------------------------------------ 增删
 
     private fun addSource(url: String) {
-        val current = PackSources.readAll(this)
-        if (current.any { it == url }) {
+        val current = PackSources.readSources(this)
+        if (current.any { it.url == url }) {
             toast("这个来源已经在列表里")
             return
         }
-        if (!PackSources.writeAll(this, current + url)) {
+        if (!PackSources.writeSources(this, current + PackSources.Source(url, true))) {
             toast("添加失败，来源未改动")
             return
         }
@@ -207,15 +189,19 @@ class PackSourceManagerActivity : SettingsKitActivity() {
         rerender()
     }
 
+    private fun confirmRemove(url: String) {
+        GlassDialog.confirm(this, "删除这个来源？", url, "删除") { removeSource(url) }
+    }
+
     private fun removeSource(url: String) {
-        val current = PackSources.readAll(this)
-        val next = current.filterNot { it == url }
+        val current = PackSources.readSources(this)
+        val next = current.filterNot { it.url == url }
         if (next.size == current.size) {
             toast("这个来源已经不在列表里，已刷新")
             rerender()
             return
         }
-        if (!PackSources.writeAll(this, next)) {
+        if (!PackSources.writeSources(this, next)) {
             toast("删除失败，来源未改动")
             return
         }
@@ -232,18 +218,11 @@ class PackSourceManagerActivity : SettingsKitActivity() {
      * 才算添加，写失败连列表都不会变。
      */
     private fun showAddDialog() {
-        if (PackSources.readAll(this).size >= PackSources.MAX_SOURCES) {
+        if (PackSources.readSources(this).size >= PackSources.MAX_SOURCES) {
             toast("最多保存 ${PackSources.MAX_SOURCES} 个来源，请先删除一个")
             return
         }
         val page = palette
-        val hintView =
-            TextView(this).apply {
-                text = "https 清单地址，格式与官方清单相同"
-                textSize = 13f
-                setTextColor(page.muted)
-                setPadding(0, 0, 0, dp(6))
-            }
         val input =
             EditText(this).apply {
                 setSingleLine(true)
@@ -268,7 +247,6 @@ class PackSourceManagerActivity : SettingsKitActivity() {
         GlassDialog(this, page.dark).apply {
             title("添加来源")
             content {
-                addView(hintView, LinearLayout.LayoutParams(-1, -2))
                 addView(input, LinearLayout.LayoutParams(-1, -2))
                 addView(problem, LinearLayout.LayoutParams(-1, -2))
             }
@@ -308,11 +286,13 @@ class PackSourceManagerActivity : SettingsKitActivity() {
         if (!uri.scheme.equals("https", ignoreCase = true)) return "只支持 https 地址"
         if (uri.host.isNullOrEmpty()) return "地址缺少主机名"
         if (uri.userInfo != null) return "地址不能带用户名或密码"
-        val current = PackSources.readAll(this)
+        val current = PackSources.readSources(this)
         if (current.size >= PackSources.MAX_SOURCES) return "最多保存 ${PackSources.MAX_SOURCES} 个来源，请先删除一个"
-        if (current.any { it == url }) return "这个来源已经在列表里"
+        if (current.any { it.url == url }) return "这个来源已经在列表里"
         return null
     }
+
+    private fun dangerColor(): Int = if (palette.dark) 0xFFFF8A80.toInt() else 0xFFB12828.toInt()
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
