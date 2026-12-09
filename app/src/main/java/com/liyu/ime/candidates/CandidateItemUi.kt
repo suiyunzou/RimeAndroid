@@ -191,9 +191,9 @@ class CandidateItemUi(
     override val root: GestureFrame get() = touchRoot
 
     internal fun bindSelection(value: CandidateSelection?) = touchRoot.bindSelection(value)
-    internal fun bindDirectCommit(value: String?) = touchRoot.bindDirectCommit(value)
+    internal fun bindDirectCommit(value: LocalCommit?) = touchRoot.bindDirectCommit(value)
     internal fun selectionForAction(): CandidateSelection? = touchRoot.selectionForAction()
-    internal fun directCommitForAction(): String? = touchRoot.directCommitForAction()
+    internal fun directCommitForAction(): LocalCommit? = touchRoot.directCommitForAction()
     internal fun cancelSelection() = touchRoot.cancelSelection()
 
     /**

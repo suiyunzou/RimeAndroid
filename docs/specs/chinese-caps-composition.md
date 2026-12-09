@@ -37,6 +37,7 @@ interface MixedCandidate {
 - Android 把大写字母转成保留键值（`0x0100e000` 起的 26 个虚拟键）。原生 `liyu_mixed_caps_processor` 把它们还原成 A–Z 并 `PushInput` 进同一个 Rime 上下文（同时把 `liyu_mixed_caps` 属性置 1；激活期间无修饰的 a–z 与 `'` 也直接 `PushInput`），编辑器与用户都看到真实的字母与光标。空格和候选选择仍走 Rime 编辑器。Lua 版实现原留在 `work/lua-sources/liyu_mixed_caps.lua` 作移植参照（该目录已于 2026-12-08 随研究记录删除），随包 schema 挂的是原生组件。
 - 译码时，每个连续大写段临时映射到保留拼写 `~`。词典给这个拼写一条固定边，在万象语法模型中用「英文」评分。原生 `liyu_mixed_caps_segmentor` 在属性为 1 且余下输入含大写时，把余下输入整段打上 `liyu_mixed_caps` 标签，`liyu_mixed_caps_translator` 拿保留拼写去问子 `script_translator`；`script_translator` 和 Poet 联合评分后，由这个 translator 按词在保留拼写里的输入偏移把 `~` 换回原大写段（每段都要还原、总长对齐，按文本去重）。普通拼音输入的「英文」保留。无完整匹配时保留可一次提交的原始输入；整串全大写时直接给一条原文候选。
 - 随包语法模型没有 ASCII 字母的搭配数据。「英文」是给现有中文模型使用的近似标签。模型包含「切换英文版」，整数权重为 223327。全拼 `qiehuanENGban` 的联合路径在「版」处会查询前两词「切换」「英文」构成的上下文。
+- 原生按输入原样还原大写段，**不做词典型归一**：`MACBOOK` 还原成 `MACBOOK`。词典型写法（`MacBook`）由显示层的本地行补齐——客户端把候选文字里带大小写的 ASCII 段换成词典写法并顶替该行显示，点选提交改写后的文字；空格仍提交原生那一条。见 [`english-word-candidates.md`](english-word-candidates.md)。
 - Rime 会话直接持有类型为 `RimeApi` 的实现。新增接口时，Gradle 增量编译不会再复用遗漏新方法的委托类。设备测试通过会话访问新接口，同时覆盖已有的候选选择接口。
 
 ## 历史验收记录

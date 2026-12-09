@@ -186,7 +186,10 @@ object CandidatePolicy {
         // 空格提交的是引擎高亮行；隐藏它会让人看到与提交不一致的结果。
         if (highlightedIndex >= 0 && item.index == highlightedIndex) return true
         val text = item.candidate.text
-        if (rules.chineseMode && isPureLatinCandidate(text)) return false
+        // 本地合成行（`index = -1`）不过这一关：英文词与中英混排候选由
+        // `EnglishWordCandidates` 在**插入之前**按「不成拼音 + 命中英文词」筛过，
+        // 它们本来就是中文模式里要给用户看的拉丁文本。引擎候选仍按原规则过滤。
+        if (rules.chineseMode && !item.isSynthetic && isPureLatinCandidate(text)) return false
         if (rules.simplified && containsTraditional(text, glyphs)) return false
         return true
     }

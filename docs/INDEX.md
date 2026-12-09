@@ -42,6 +42,7 @@
 | 词联想（本地自学习二元联想：相邻词共现、排序与衰减、门控、TSV 上限与淘汰；V1.0.8 起叠加随包通用后续词） | [`specs/word-association.md`](specs/word-association.md) |
 | 句子联想（下一词续写）为什么本轮不做、缺模型/语料/选项 | [`specs/sentence-association.md`](specs/sentence-association.md) |
 | 中文大写混合缓冲契约 | [`specs/chinese-caps-composition.md`](specs/chinese-caps-composition.md) |
+| 中文模式英文词候选与中英混排契约（不成拼音才查词、前缀补全、混排合成、大小写归一、点选整段替换） | [`specs/english-word-candidates.md`](specs/english-word-candidates.md) |
 | 横屏几何契约（224 dp 总高、32 dp 键高、悬浮 278×236、中缝 145、字号与配色、候选行/工具行同槽互斥、零 inset 六条判据、`default_land` 生效条件） | [`specs/landscape-ime-geometry.md`](specs/landscape-ime-geometry.md) |
 | 看懂项目全貌（架构图 + 拼音→候选上屏流程图） | [`specs/architecture.md`](specs/architecture.md) |
 | 键名映射表怎么生成的 | `codegen/`（KSP 处理器，产出 `app/build/generated/ksp/…/RimeKeyMapping.kt`） |

@@ -28,6 +28,14 @@ data class IndexedCandidate(
      * [CandidateForgetting.Family.WordAssociation].
      */
     val forgetFamily: CandidateForgetting.Family = CandidateForgetting.Family.NumberMemory,
+    /**
+     * 点选时**先把整段组合从引擎里清掉**再写入 [directCommit]，而不是像符号行那样
+     * 提交引擎当前候选（`commitPanelText` 的 prepare 会先 `commitComposition`）。
+     *
+     * 英文词与中英混排行必须这样上屏：它们要替换整串拼音，若先提交高亮的中文候选，
+     * 就会在英文词前面多出半截汉字。见 `EnglishWordCandidates`。
+     */
+    val dropsComposition: Boolean = false,
 ) {
     val isSynthetic: Boolean get() = directCommit != null
 
@@ -41,6 +49,31 @@ data class IndexedCandidate(
             context = null,
             directCommit = text,
         )
+
+        /** 本地候选，点选时整段替换组合（英文词 / 中英混排 / 大小写归一）。 */
+        fun replacing(text: String): IndexedCandidate = IndexedCandidate(
+            index = SYNTHETIC_INDEX,
+            candidate = CandidateProto(text, "", ""),
+            context = null,
+            directCommit = text,
+            dropsComposition = true,
+        )
+    }
+}
+
+/**
+ * 本地候选的点选绑定：要上屏的文字，以及是否**整段替换**当前组合。
+ *
+ * 与 [CandidateTouchFrame] 的按住保护一起使用：手指按下时绑定的就是这一枚，列表在
+ * 中途刷新也不会把上屏内容换成用户没看到的那一条。
+ */
+data class LocalCommit(
+    val text: String,
+    val dropsComposition: Boolean,
+) {
+    companion object {
+        fun of(item: IndexedCandidate): LocalCommit? =
+            item.directCommit?.let { LocalCommit(it, item.dropsComposition) }
     }
 }
 

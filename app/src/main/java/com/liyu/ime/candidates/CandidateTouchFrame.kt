@@ -11,10 +11,10 @@ import com.liyu.ime.smart.PointerEventPolicy
 /** Keep a candidate gesture bound across list diffs without changing keyboard gestures. */
 class CandidateTouchFrame(context: Context) : GestureFrame(context) {
     private val press = CandidatePressGuard<CandidateSelection>()
-    private val commitPress = CandidatePressGuard<String>()
+    private val commitPress = CandidatePressGuard<LocalCommit>()
     private val path = CandidateTouchPath(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
     private var binding: CandidateSelection? = null
-    private var commitBinding: String? = null
+    private var commitBinding: LocalCommit? = null
 
     fun bindSelection(value: CandidateSelection?) {
         press.rebind(value)
@@ -22,7 +22,7 @@ class CandidateTouchFrame(context: Context) : GestureFrame(context) {
     }
 
     /** Local symbol/time candidate: bound text instead of an engine selection. */
-    fun bindDirectCommit(value: String?) {
+    fun bindDirectCommit(value: LocalCommit?) {
         commitPress.rebind(value)
         commitBinding = value
     }
@@ -30,7 +30,7 @@ class CandidateTouchFrame(context: Context) : GestureFrame(context) {
     fun selectionForAction(): CandidateSelection? = if (isEnabled) press.resolve(binding) else null
 
     /** Guarded read for the tap handler, symmetric to [selectionForAction]. */
-    fun directCommitForAction(): String? = if (isEnabled) commitPress.resolve(commitBinding) else null
+    fun directCommitForAction(): LocalCommit? = if (isEnabled) commitPress.resolve(commitBinding) else null
 
     fun cancelSelection() {
         press.cancel()

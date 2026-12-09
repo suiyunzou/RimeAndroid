@@ -520,6 +520,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     override fun onCreate() {
         PinyinTouchCalibration.preload(this)
+        // 英文词索引在这里就开始读：比输入视图创建早一步，冷启动时用户敲到第三个字母
+        // 之前通常已经装好（装载本身是后台线程，失败即空索引，不影响打字）。
+        com.liyu.ime.smart.EnglishWordRegistry.ensureLoaded()
         val smartPrefs = com.liyu.ime.smart.SmartInputPrefs(this)
         // 快速打字追踪与全链路诊断黑匣子在进程启动时按偏好同步（Debug 构建下默认全部开启）。
         com.liyu.ime.smart.FastTypeTrace.setEnabled(smartPrefs.fastTypeTrace)
@@ -1537,6 +1540,39 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     fun commitText(text: String) {
         commitTextWithResult(text)
+    }
+
+    /**
+     * 本地候选（英文词 / 中英混排 / 大小写归一）上屏：**整段替换**当前组合。
+     *
+     * 与 [commitPanelText] 的唯一区别在 prepare 阶段：那条路会 `commitComposition()`
+     * 先把引擎当前高亮候选写进编辑器，于是 `chatgpt` 上屏会变成「查推广平台ChatGPT」；
+     * 这里改为 [RimeApi.clearComposition]，把整串拼音丢掉再写入候选文字，符合
+     * 「点选英文候选后组合串被整串替换」的约定（见 `docs/specs/english-word-candidates.md`）。
+     *
+     * 与符号面板同一条队列：先清组合再写文本，中间不允许插入别的按键处理。
+     */
+    @androidx.annotation.MainThread
+    fun commitTextDroppingComposition(text: String, onResult: (Boolean) -> Unit = {}) {
+        val sessionId = inputSessionId
+        postRimeJob {
+            if (sessionId != inputSessionId) {
+                onResult(false)
+                return@postRimeJob
+            }
+            clearComposition()
+            com.liyu.core.Rime.enqueueEditorAction {
+                val delivered = runCatching {
+                    if (sessionId == inputSessionId) {
+                        commitText(text)
+                        true
+                    } else {
+                        false
+                    }
+                }.getOrDefault(false)
+                onResult(delivered)
+            }
+        }
     }
 
     /** Entry point for the keyboard's microphone key (offline ASR overlay). */

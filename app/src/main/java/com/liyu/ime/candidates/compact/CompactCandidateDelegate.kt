@@ -30,10 +30,13 @@ import com.liyu.ime.candidates.CandidateVisibility
 import com.liyu.ime.candidates.IndexedCandidate
 import com.liyu.ime.candidates.unrolled.window.FlexboxUnrolledCandidateWindow
 import com.liyu.ime.core.InputView
+import com.liyu.ime.smart.EnglishWordCandidates
+import com.liyu.ime.smart.EnglishWordRegistry
 import com.liyu.ime.smart.GenericAssociationAssetSource
 import com.liyu.ime.smart.GenericAssociationLoader
 import com.liyu.ime.smart.GenericAssociationRegistry
 import com.liyu.ime.smart.GenericAssociationStore
+import com.liyu.ime.smart.MixedCompositionFrames
 import com.liyu.ime.smart.NumberAssociationController
 import com.liyu.ime.smart.SmartInputPrefs
 import com.liyu.ime.smart.SpaceKeyLabel
@@ -84,6 +87,9 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         GenericAssociationLoader(GenericAssociationAssetSource(context.assets)),
     )
 
+    /** 装载完成回调只登记一次，避免每帧新建方法引用。 */
+    private val englishReadyRepublish: () -> Unit = { republishWhenEnglishReady() }
+
     /**
      * 输入视图创建阶段就起后台装载线程。
      *
@@ -93,7 +99,27 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
      */
     init {
         if (GenericAssociationStore.enabledByPrefs()) genericTables.ensureLoaded()
+        // 英文词索引同样在视图创建时就开读：它只有约 210 KB、约一万条有效词条，
+        // 用户敲到第三个字母时通常已经装好，第一帧就能出候选。
+        EnglishWordRegistry.ensureLoaded(englishReadyRepublish)
     }
+
+    /** 最近一帧引擎响应，供英文词索引装载完成时重排同一帧。 */
+    private var lastBulk: Candidates.Bulk? = null
+
+    private var lastBulkContext: CandidateContext? = null
+
+    /** 组合前缀 → 首选中文候选的滚动缓存，用于中英混排候选。 */
+    private val mixedFrames = MixedCompositionFrames()
+
+    /**
+     * 引擎下标 → 顶替它的「大小写归一」本地行。
+     *
+     * 原生大写混排按用户原样还原大写段（`MACBOOK` 就是 `MACBOOK`），词典型写法
+     * （`MacBook`）只能在这里补齐。顶替而不是另起一行，是为了候选条上不出现两条
+     * 只差大小写的重复行（竖屏一屏只有 2–3 条）。
+     */
+    private var correctedItems: Map<Int, IndexedCandidate> = emptyMap()
 
     /** 是否已经用掉「首词最多等 [GENERIC_GRACE_MS]」的机会（每个视图一次）。 */
     private var genericGraceSpent = false
@@ -157,11 +183,17 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
                 val holder = view.findContainingViewHolder(clicked) as? CandidateViewHolder
                 val commit = holder?.actionCommit
                 if (commit != null) {
-                    // Local symbol/time row: no engine index, commit the text.
-                    // commitPanelText commits the composition in its prepare step,
-                    // so the pinyin that produced this row is cleared as well.
-                    com.liyu.ime.smart.FastTypeTrace.log("cand commit \"${commit.take(8)}\"")
-                    inputView.service.commitPanelText(commit, isActive = { true }) { }
+                    // Local row: no engine index, commit the text.
+                    com.liyu.ime.smart.FastTypeTrace.log("cand commit \"${commit.text.take(8)}\"")
+                    if (commit.dropsComposition) {
+                        // English / mixed rows replace the whole composition: clear the
+                        // pinyin instead of committing the highlighted engine candidate.
+                        inputView.service.commitTextDroppingComposition(commit.text)
+                    } else {
+                        // Symbol/time row: commitPanelText commits the composition in its
+                        // prepare step, so the pinyin that produced this row is cleared.
+                        inputView.service.commitPanelText(commit.text, isActive = { true }) { }
+                    }
                     return@setOnItemClickListener
                 }
                 val selection = holder?.actionSelection ?: return@setOnItemClickListener
@@ -363,7 +395,13 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         nextEngineIndex = data.candidates.size
         endReached = data.total >= 0 && nextEngineIndex >= data.total
         candidateContext = context
+        lastBulk = data
+        lastBulkContext = context
         clockItems = emptyList()
+        // 先记这一帧的「组合前缀 → 首选中文候选」，再算本帧的混排候选：当前帧是它自己
+        // 的前缀，尾部为空，不可能命中英文词，所以顺序不影响结果，只影响可读性。
+        recordMixedFrame(context, data.candidates)
+        correctedItems = if (withSmart) englishCorrections(data.candidates) else emptyMap()
         smartItems = if (withSmart) smartCandidates(context) else emptyList()
         // Keep the engine from repeating a glyph the local rows already show; a
         // dropped duplicate still keeps its index (collect skips, does not shift).
@@ -382,18 +420,80 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
 
     /** Local rows first, then the engine rows, then the display policy, then the emoji floor. */
     private fun publish(total: Int, highlighted: Int) {
+        // 大小写归一的本地行**顶替**它修正的引擎行（同一位置、同一宽度），候选条上
+        // 只留一条；引擎行本身仍在展开窗的引擎下标里，空格提交的也仍是引擎那一条
+        // （原生大写混排按输入原样还原，Kotlin 侧改不了它的文本）。
+        val engineRows = if (correctedItems.isEmpty()) {
+            engineItems
+        } else {
+            engineItems.map { item -> correctedItems[item.index] ?: item }
+        }
         val merged = if (clockItems.isEmpty()) {
-            if (smartItems.isEmpty()) engineItems else smartItems + engineItems
+            if (smartItems.isEmpty()) engineRows else smartItems + engineRows
         } else {
             // 工具行（日期/时间）排在精确词之后：引擎有候选时最多让出前两条，
             // 引擎没有候选（例如只打了符号拼音）时才排最前，保证功能仍然可用。
-            val lead = minOf(CLOCK_AFTER_ENGINE_ROWS, engineItems.size)
-            smartItems + engineItems.take(lead) + clockItems + engineItems.drop(lead)
+            val lead = minOf(CLOCK_AFTER_ENGINE_ROWS, engineRows.size)
+            smartItems + engineRows.take(lead) + clockItems + engineRows.drop(lead)
         }
         val rules = candidatePolicyRules()
         appliedRules = rules
         val visible = CandidatePolicy.apply(merged, rules, glyphSnapshot(), highlighted)
+        if (smartItems.isNotEmpty() || correctedItems.isNotEmpty()) {
+            // 本地行的下标是 -1，引擎日志（Rime.kt 的 resp）看不到它们；设备侧核对
+            // 「条上显示什么、点选提交什么」时这两行是唯一来源。
+            com.liyu.ime.smart.FastTypeTrace.log(
+                "local rows=${visible.joinToString("|") { "${it.index}:${it.candidate.text}" }}",
+            )
+        }
         adapter.updateCandidates(CandidateOrdering.applyEmojiFloor(visible), total, highlighted)
+    }
+
+    /**
+     * 英文词索引刚装好：用最近一帧响应重排一次，让已经打出的英文词当场出现候选。
+     *
+     * 回调在装载线程返回，切回 UI 线程再动列表；没有响应过的视图什么都不做。
+     */
+    private fun republishWhenEnglishReady() {
+        view.post {
+            val data = lastBulk ?: return@post
+            showCandidates(data, lastBulkContext ?: candidateContext, withSmart = true)
+        }
+    }
+
+    /**
+     * 记一帧「组合前缀 → 首选中文候选」，供下一帧的中英混排候选使用。
+     *
+     * 只在**纯字母**组合里记：数字、符号、汉字组合不参与混排。空组合清空缓存。
+     */
+    private fun recordMixedFrame(context: CandidateContext, candidates: Array<CandidateProto>) {
+        mixedFrames.record(
+            EnglishWordCandidates.keyOf(context.composition.preedit),
+            candidates.firstOrNull { EnglishWordCandidates.isPureChinese(it.text) }?.text,
+        )
+    }
+
+    /**
+     * 候选里英文段的大小写归一（`Macbook` / `MACBOOK` → `MacBook`）。
+     *
+     * 只扫当前页前 [CORRECTION_SCAN_LIMIT] 条：候选条与展开窗首屏都在这个范围里，
+     * 深页的候选即使有大小写差异也不影响用户点选。没有英文段的候选直接跳过，
+     * 每次按键只多一次字符扫描。
+     */
+    private fun englishCorrections(candidates: Array<CandidateProto>): Map<Int, IndexedCandidate> {
+        if (!smartPrefs.mixedInput) return emptyMap()
+        val index = EnglishWordRegistry.current()
+        if (index.isEmpty) return emptyMap()
+        var corrections: LinkedHashMap<Int, IndexedCandidate>? = null
+        val scan = minOf(candidates.size, CORRECTION_SCAN_LIMIT)
+        for (position in 0 until scan) {
+            val text = candidates[position].text
+            if (!text.any { it in 'a'..'z' || it in 'A'..'Z' }) continue
+            val corrected = EnglishWordCandidates.canonicalSubstitute(text, index) ?: continue
+            (corrections ?: LinkedHashMap<Int, IndexedCandidate>().also { corrections = it })[position] =
+                IndexedCandidate.replacing(corrected)
+        }
+        return corrections ?: emptyMap()
     }
 
     /**
@@ -449,16 +549,31 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         val wordAssociation = wordAssociationRows(composition.length, preedit)
         // 词联想同样只在没有组合时给：它接的是「刚上屏的那个词」，与符号行不重叠。
         if (wordAssociation.isNotEmpty()) return wordAssociation
+        val english = englishItems(preedit)
         if (!SymbolPinyinCandidates.shouldInject(composition.length, preedit, context.schemaId)) {
-            return emptyList()
+            return english
         }
         val rows = SymbolPinyinCandidates.suggest(preedit).map { IndexedCandidate.synthetic(it) }
         if (SymbolPinyinCandidates.isClockQuery(preedit)) {
             // 日期/时间候选让位给精确词：先记下来，由 publish 插到前两条候选之后。
             clockItems = rows
-            return emptyList()
+            return english
         }
-        return rows
+        return english + rows
+    }
+
+    /**
+     * 本帧的英文词候选（整串英文词 / 前缀补全 / 中英混排）。
+     *
+     * 「中英文混输」关掉时一条都不给——那一开关的语义就是中文组合里不要拉丁候选。
+     * 索引没装好时静默返回空表，装好后由 [republishWhenEnglishReady] 补一帧。
+     */
+    private fun englishItems(preedit: String): List<IndexedCandidate> {
+        if (!smartPrefs.mixedInput) return emptyList()
+        val index = EnglishWordRegistry.ensureLoaded(englishReadyRepublish)
+        if (index.isEmpty) return emptyList()
+        return EnglishWordCandidates.suggestions(preedit, mixedFrames.snapshot(), index)
+            .map { IndexedCandidate.replacing(it.text) }
     }
 
     /**
@@ -640,6 +755,14 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
     private companion object {
         /** 日期/时间这类工具行最多让出几条精确候选（0 起算，2 表示排在第 3 条以后）。 */
         const val CLOCK_AFTER_ENGINE_ROWS = 2
+
+        /**
+         * 大小写归一最多扫本页前几条候选。
+         *
+         * 竖屏候选条一屏 2–3 条、横屏 4–5 条，展开窗首屏也在此范围内；深页候选即使
+         * 有大小写差异也不影响用户点选，扫全 32 条只是白花字符比较。
+         */
+        const val CORRECTION_SCAN_LIMIT = 8
         /**
          * 首个上屏时通用表还没装好时，最多等这么久再决定「先给历史」。
          *
