@@ -98,13 +98,13 @@ I2_GROUPS = {
 }
 
 #: §4 + `app/src/main/assets/shared/wanxiang.schema.yaml`: the factory operating point.
-#: `grammar/delta_weight: 0.9` is load-bearing together with
-#: `smart_corrector/max_homophones: 12` and `max_sentences: 4`; a device-side
+#: `grammar/delta_weight: 0` is load-bearing together with
+#: `smart_corrector/max_homophones: 7` and `max_sentences: 1`; a device-side
 #: `wanxiang.custom.yaml` that moves any of them measures a configuration no user gets.
 FACTORY_OVERRIDES = {
-    "grammar/delta_weight": "0.9",
-    "smart_corrector/max_homophones": "12",
-    "smart_corrector/max_sentences": "4",
+    "grammar/delta_weight": "0",
+    "smart_corrector/max_homophones": "7",
+    "smart_corrector/max_sentences": "1",
 }
 
 #: §4 "部署后核对口径".
@@ -995,9 +995,9 @@ def describe_checks() -> str:
             "",
             "  config   Acceptance configuration is factory-clean",
             "           gate   : no device-side wanxiang.custom.yaml override may differ from",
-            "                    the factory value (grammar/delta_weight 0.9,",
-            "                    smart_corrector/max_homophones 12, max_sentences 4);",
-            "                    timestamps/wanxiang.custom == 0; logcat delta_weight == 0.9",
+            "                    the factory value (grammar/delta_weight 0,",
+            "                    smart_corrector/max_homophones 7, max_sentences 1);",
+            "                    timestamps/wanxiang.custom == 0; logcat delta_weight == 0",
             "           input  : --file <pulled wanxiang.custom.yaml>, or --json with",
             "                    device_custom_yaml (text|null), custom_yaml_exists,",
             "                    timestamps_wanxiang_custom, log_delta_weight",

@@ -25,6 +25,7 @@
 
 - `4d8cbc7` 移除 Luna 词典、5 个 Luna 方案及 `pinyin.yaml`；`default.yaml` 和笔画反查改用万象。
 - `2089a50` 移除两个不再使用的原版主题；当前主题为 `liyu-reference.trime.yaml`。
+- 2026-12-10 纠错止血标定：出厂把 `grammar/delta_weight` 由 0.9 改为 **0**、`smart_corrector/max_homophones` 12 → **7**、`smart_corrector/max_sentences` 4 → **1**、`mixed_caps/max_sentences` 4 → **1**（`wanxiang.schema.yaml`；`wanxiang_flypy.schema.yaml` 由 `build_flypy_schema.py` 重生成，只有 `delta_weight` 一行差），`char_grammar_rerank` 的 app 默认值同时改为关。目的是收回纠错通道的**整句枚举**，让「修复句被插到第 2 位」不再出厂生效；原生库未重编，`replacements` 里万象方案的哈希随之更新（`6f7110b3…`）。同轮的候选分层与长度上界都在 Kotlin 侧，见 `docs/specs/candidate-layering.md`。
 - `e5159a4` 修正 `opencc/s2t.json`，去掉未打包的词典引用。
 - 2026-11-26 再次自编译：候选收集改为 SoA 候选池（三桶 + Last-wins 折叠），打分改为编译期线性权重表，批量候选改为单个零拷贝 `ByteBuffer` 过 JNI（新增两个导出，共 48 个）。
 - 2026-11-28 再编译两个 ABI：新增 `liyu_char_grammar` 过滤器（字符 trigram 整句重排，模型经 `char_grammar` 资源加载，缺失即透传）与 `liyu_neighbor_correction` 的 `candidate_key_repair` 门；`wanxiang.schema.yaml` 的 `max_sentences` 由 3 提到 8、挂载邻键通道并新增 `char_grammar` 配置。字符模型本身不随包发布（默认开关关闭，模型按需放入用户目录），库与 schema 的新哈希见上表与 `resource-changes.json`。

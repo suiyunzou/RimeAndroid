@@ -25,11 +25,11 @@ spec.loader.exec_module(accept_device)
 
 FACTORY_CUSTOM = (
     "patch:\n"
-    "  grammar/delta_weight: 0.9\n"
-    '  "smart_corrector/max_homophones": 12\n'
-    "  smart_corrector/max_sentences: 4\n"
+    "  grammar/delta_weight: 0\n"
+    '  "smart_corrector/max_homophones": 7\n'
+    "  smart_corrector/max_sentences: 1\n"
 )
-DIRTY_CUSTOM = "patch:\n  grammar/delta_weight: 0.0\n"
+DIRTY_CUSTOM = "patch:\n  grammar/delta_weight: 0.5\n"
 I2_GROUP_ORDER = accept_device.I2_GROUP_ORDER
 
 
@@ -79,7 +79,7 @@ class AcceptDeviceTest(unittest.TestCase):
     def test_config_clean_without_custom_file(self):
         code, out = self.check(
             "config",
-            {"device_custom_yaml": None, "timestamps_wanxiang_custom": 0, "log_delta_weight": 0.9},
+            {"device_custom_yaml": None, "timestamps_wanxiang_custom": 0, "log_delta_weight": 0.0},
         )
         self.assertEqual(0, code, out)
         self.assertIn("[PASS] config", out)
@@ -107,9 +107,9 @@ class AcceptDeviceTest(unittest.TestCase):
     def test_config_non_factory_delta_weight_exits_3_and_prints_raw(self):
         code, out = self.check("config", {"device_custom_yaml": DIRTY_CUSTOM})
         self.assertEqual(3, code, out)
-        self.assertIn("grammar/delta_weight: 0.0 overrides factory 0.9", out)
+        self.assertIn("grammar/delta_weight: 0.5 overrides factory 0", out)
         self.assertIn("--- device wanxiang.custom.yaml (verbatim) ---", out)
-        self.assertIn("grammar/delta_weight: 0.0", out)
+        self.assertIn("grammar/delta_weight: 0.5", out)
 
     def test_config_unknown_override_fails_closed(self):
         code, out = self.check(
@@ -127,10 +127,10 @@ class AcceptDeviceTest(unittest.TestCase):
 
     def test_config_log_weight_mismatch_is_dirty(self):
         code, out = self.check(
-            "config", {"device_custom_yaml": None, "log_delta_weight": 0.0}
+            "config", {"device_custom_yaml": None, "log_delta_weight": 0.5}
         )
         self.assertEqual(3, code, out)
-        self.assertIn("logcat delta_weight=0 differs from factory 0.9", out)
+        self.assertIn("logcat delta_weight=0.5 differs from factory 0", out)
 
     def test_config_empty_document_is_input_error(self):
         code, out = self.check("config", {})
@@ -157,7 +157,7 @@ class AcceptDeviceTest(unittest.TestCase):
         path = self.write_text(DIRTY_CUSTOM, "wanxiang.custom.yaml")
         code, out = self.run_cli("--check", "config", "--file", str(path))
         self.assertEqual(3, code, out)
-        self.assertIn("grammar/delta_weight: 0.0", out)
+        self.assertIn("grammar/delta_weight: 0.5", out)
 
     def test_config_yaml_list_override_fails_closed(self):
         code, out = self.check(
@@ -725,7 +725,7 @@ class AcceptDeviceTest(unittest.TestCase):
         code, out = self.check("latency", payload)
         self.assertEqual(3, code, out)
         self.assertIn("refusing to judge", out)
-        self.assertIn("grammar/delta_weight: 0.0 overrides factory 0.9", out)
+        self.assertIn("grammar/delta_weight: 0.5 overrides factory 0", out)
 
     def test_dirty_config_guard_also_blocks_i1(self):
         payload = {
