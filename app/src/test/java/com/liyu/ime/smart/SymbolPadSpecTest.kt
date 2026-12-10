@@ -11,7 +11,7 @@ import kotlin.math.abs
  * 符号页：HOME 混合页、DETAIL 详细符号页、分类数据、底栏布局与命中。
  *
  * 分类内容与屏直接读 `app/src/main/assets/symbol` 下的真实数据；底栏的 94 px 格距、可滚、
- * 就地展开的胶囊与两档字重都按微信 4.0.1 的实测规格断言。
+ * 就地展开的胶囊与两档字号都按微信 4.0.1 的实测规格断言。
  */
 class SymbolPadSpecTest : FunSpec({
     fun near(actual: Float, expected: Float) = abs(actual - expected) < 0.01f
@@ -320,7 +320,7 @@ class SymbolPadSpecTest : FunSpec({
         g.hit(page, 0f, body - 1f) shouldBe null
     }
 
-    test("两档墨迹：内容 34 px「小而粗、近黑」、底栏 38 px「大而细、浅灰」") {
+    test("两档字号：内容 13 sp、底栏单行 14 sp、两行图标 6.5 sp，同一档只有一个字号") {
         val d = 3f // 微信实测那台屏的密度：1 dp = 3 px。
 
         // HOME 自己那几档不参与 DETAIL，保持原值。
@@ -328,36 +328,62 @@ class SymbolPadSpecTest : FunSpec({
         SymbolPadView.LABEL_SP shouldBe 20f
         SymbolPadView.FUNCTION_SP shouldBe 15f
 
-        // 内容档（DETAIL 唯一一档）：34 px 墨迹 = 几何墨迹 + 上下各 1 px 描边；
-        // 19 sp 时 `【` 的几何墨迹 53 px，按 32 / 53 折回。
-        near(SymbolPadView.DETAIL_SYMBOL_SP, 11.5f) shouldBe true
-        near(SymbolPadView.DETAIL_SYMBOL_SP / SymbolPadView.SYMBOL_SP, 32f / 53f) shouldBe true
-        near(SymbolPadView.DETAIL_STROKE_DP * d, 2f) shouldBe true
+        // 内容档（DETAIL 唯一一档）：13 sp × 3 = 39 px 字身，`【` 这类全高标点墨迹约
+        // 37–38 px，落在 36–38 px 一档；没有任何描边/加粗参数。
+        near(SymbolPadView.DETAIL_SYMBOL_SP, 13f) shouldBe true
+        near(SymbolPadView.DETAIL_SYMBOL_SP * d, 39f) shouldBe true
 
-        // 底栏档（单行字形）：墨迹高 38 px（微信实测 中 38 / 英 37 / ǎ 39 / あ 36 / Ω 37）。
-        near(SymbolPadView.ICON_INK_DP * d, 38f) shouldBe true
+        // 底栏第一档（单行字形）：14 sp × 3 = 42 px，`中`/`英` 墨迹约 39–40 px。
+        near(SymbolPadView.BAR_ICON_SP, 14f) shouldBe true
+        near(SymbolPadView.BAR_ICON_SP * d, 42f) shouldBe true
 
-        // 底栏两行小图标：几何整簇 41 px（截图按阈值量到 38–40）、行距 22 px，
-        // 每行几何墨迹 = 41 − 22 = 19 px（截图量到 16–17 px，微信约 17）。
-        near(SymbolPadView.STACK_INK_DP * d, 41f) shouldBe true
+        // 底栏第二档（两行小图标）共用一个字号：6.5 sp × 3 = 19.5 px，行距 22 px。
+        near(SymbolPadView.BAR_STACK_SP, 6.5f) shouldBe true
+        near(SymbolPadView.BAR_STACK_SP * d, 19.5f) shouldBe true
         near(SymbolPadView.STACK_LINE_PITCH_DP * d, 22f) shouldBe true
-        near((SymbolPadView.STACK_INK_DP - SymbolPadView.STACK_LINE_PITCH_DP) * d, 19f) shouldBe true
-        (SymbolPadView.STACK_INK_DP * d - 3f in 38f..42f) shouldBe true
 
-        // 底栏线稿：时钟 44 px，返回箭头标称 36 px（ReferenceBackIcon 再加笔画 ≈ 40 × 26）。
+        // 两档必须分开：底栏单行 > 内容 > 两行小图标。
+        (SymbolPadView.BAR_ICON_SP > SymbolPadView.DETAIL_SYMBOL_SP) shouldBe true
+        (SymbolPadView.DETAIL_SYMBOL_SP > SymbolPadView.BAR_STACK_SP) shouldBe true
+
+        // 线稿尺寸与几何不随字号改：时钟 44 px、返回箭头 36 px、格距 94 px、选中圆 76–80 px。
         near(SymbolPadView.CLOCK_DP * d, 44f) shouldBe true
         near(SymbolPadView.BAR_BACK_DP * d, 36f) shouldBe true
-
-        // 格距 94 px（15 格、可横向滚动）。
         near(SymbolPadSpec.BAR_CELL_DP * d, 94f) shouldBe true
-
-        // 选中圆底：78 px，落在微信 76–80 px 之间。
         (SymbolPadView.PLATE_DP * d >= 76f) shouldBe true
         (SymbolPadView.PLATE_DP * d <= 80f) shouldBe true
+    }
 
-        // 两档必须真的分开：底栏字形比内容字形大（38 > 34）、颜色比内容浅。
-        (SymbolPadView.ICON_INK_DP * d > 34f) shouldBe true
-        near(SymbolPadView.ICON_INK_DP * d - 34f, 4f) shouldBe true
+    test("无描边：字形只走 FILL，不按墨迹反解字号，也没有描边常量") {
+        val source = listOf(
+            File("src/main/java/com/liyu/ime/smart/SymbolPadView.kt"),
+            File("../app/src/main/java/com/liyu/ime/smart/SymbolPadView.kt"),
+            File("app/src/main/java/com/liyu/ime/smart/SymbolPadView.kt"),
+        ).firstOrNull { it.isFile }
+            ?: error("找不到 SymbolPadView.kt（工作目录 ${File(".").absolutePath}）")
+        val text = source.readText()
+
+        // 上一版的两个病根：统一描边加粗、按墨迹高反解字号。
+        (text.contains("FILL_AND_STROKE")) shouldBe false
+        (text.contains("getTextBounds")) shouldBe false
+        (text.contains("DETAIL_STROKE")) shouldBe false
+        (text.contains("isFakeBoldText")) shouldBe false
+        (text.contains("Typeface.DEFAULT_BOLD")) shouldBe false
+
+        // 内容字形与分类字形各只有一个档位字号，函数体里不测量、不回缩，只用 FILL。
+        val glyph = text.substringAfter("private fun drawGlyph(").substringBefore("private fun drawClock(")
+        (glyph.contains("measureText")) shouldBe false
+        (glyph.contains("Style.FILL")) shouldBe true
+        (glyph.contains("BAR_ICON_SP")) shouldBe true
+        (glyph.contains("BAR_STACK_SP")) shouldBe true
+        val detail = detailBody(text)
+        (detail.contains("measureText")) shouldBe false
+        (detail.contains("Style.FILL")) shouldBe true
+        (detail.contains("paint.textSize = sizeSp * scaledDensity")) shouldBe true
+
+        (text.contains("const val DETAIL_SYMBOL_SP")) shouldBe true
+        (text.contains("const val BAR_ICON_SP")) shouldBe true
+        (text.contains("const val BAR_STACK_SP")) shouldBe true
     }
 
     test("底栏字色：主题墨色混进主题底色得到微信那一档浅灰，深色主题同比例") {
@@ -402,3 +428,7 @@ class SymbolPadSpecTest : FunSpec({
         category("en").screens.flatMap { it.symbols } shouldContain "&"
     }
 })
+
+/** 取出 `drawDetailLabel` 的函数体：源文件里紧接其后的函数是 `drawCategoryBar`。 */
+private fun detailBody(source: String): String =
+    source.substringAfter("private fun drawDetailLabel(").substringBefore("private fun drawCategoryBar(")
