@@ -109,7 +109,7 @@
   "replacements": {
     "app/prebuilt/arm64-v8a/librime_jni.so": "39f4d601799beb44e943eedd42343dab713103220311eb4ab818f13ac62721ad",
     "app/prebuilt/x86_64/librime_jni.so": "352ac0de55063941bc6034c0e9468e365f4a461c9fdd967b3d108b98f4599481",
-    "app/src/main/assets/shared/wanxiang.schema.yaml": "6f7110b31fc6c0724db0e44ed85e5dbd1ec9324e08d4134ca80e4b34568c4890",
+    "app/src/main/assets/shared/wanxiang.schema.yaml": "e65707d2552d067d719f1cb57b57dc0ea0ca3acdbdcca6bcdfadbb7eafe894e2",
     "app/src/main/assets/shared/wanxiang_exact.schema.yaml": "11dc9038b96863f0e22f2f86d39dd3ed1d71694707368ed9445f7cbd8d9ea1e9",
     "app/src/main/assets/shared/wanxiang_pinyin.schema.yaml": "9792538bef80194bc6501025d09f2a86372b0b9b0c991519240e505ee7e94aa0",
     "app/src/main/assets/shared/wanxiang.dict.yaml": "155dd90fb96d701729d168a1a2be4811d88fa981f331c76aecef30cd6654ff8e",
