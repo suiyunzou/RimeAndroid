@@ -9,6 +9,7 @@
 #include "filters/char_grammar_filter.h"
 #include "filters/correction_context_filter.h"
 #include "filters/correction_evidence_filter.h"
+#include "filters/correction_marker_filter.h"
 #include "filters/correction_ranker_filter.h"
 #include "filters/emoji_gate_filter.h"
 #include "grammar/beam_char_grammar.h"
@@ -42,6 +43,11 @@ void rime_liyu_initialize() {
                     new Component<LiyuCorrectionRankerFilter>);
   registry.Register("liyu_correction_context",
                     new Component<LiyuCorrectionContextFilter>);
+  // Must stay last in `engine/filters`: it is the only component that writes the
+  // correction header into rows another channel produced, and every filter that
+  // reads the spelling has to see the comment before that happens.
+  registry.Register("liyu_correction_marker",
+                    new Component<LiyuCorrectionMarkerFilter>);
   registry.Register("liyu_char_grammar",
                     new Component<LiyuCharGrammarFilter>);
 

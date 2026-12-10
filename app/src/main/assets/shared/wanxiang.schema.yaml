@@ -77,6 +77,16 @@ engine:
   - uniquifier
   - liyu_char_grammar
   - liyu_correction_evidence
+  # Last on purpose. This is the only filter that writes the correction header
+  # (`local:correction|typed|reading`) into rows another channel produced; the
+  # rows that carry their own header come from the repair channels and are left
+  # alone. Everything above reads the bare spelling, so it must see the comment
+  # before the prefix exists: `liyu_char_grammar` counts the reading's letters,
+  # `liyu_correction_evidence` records the comment, and `uniquifier` (which sits
+  # above them) compares rows by text. A row is only marked when its reading
+  # covers the whole input, differs from the typed letters and passes
+  # `IsCorrectionReading`, so a correct menu stays unmarked.
+  - liyu_correction_marker
   processors:
   - liyu_mixed_caps_processor
   - ascii_composer
