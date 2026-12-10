@@ -498,6 +498,18 @@ class SmartSettingsActivity : Activity() {
         row(chinese,"拼音方案","全拼 / 小鹤双拼"){startActivity(Intent(this,FlypySettingsActivity::class.java))}
         row(chinese,"短信验证码",if(SmsCodeInbox.isAvailable(this))"已开启" else "未开启"){startActivity(Intent(this,SmsCodeSettingsActivity::class.java))}
         row(chinese,"数字记忆",if(AppPrefs.defaultInstance().numberMemory.numberMemoryEnabled.getValue())"已开启" else "已关闭"){startActivity(Intent(this,NumberMemoryActivity::class.java))}
+        // 纠错反馈学习：只在本机记「哪对读音被否掉/接受过」，用于把同层内的纠错行降权。
+        // 量很小（一对读音 + 两个计数），所以入口就一行 + 一个清除确认，不单开页面。
+        val learnedPairs=runCatching{com.liyu.ime.candidates.CorrectionFeedbackRuntime.pairCount()}.getOrDefault(0)
+        row(chinese,"纠错学习",if(learnedPairs>0)"$learnedPairs 对 → 清除" else "未学习") {
+            choose("清除纠错学习",listOf("保留","清除"),0){
+                if(it==1){
+                    runCatching{com.liyu.ime.candidates.CorrectionFeedbackRuntime.clear()}
+                    Toast.makeText(this,"已清除纠错学习",Toast.LENGTH_SHORT).show()
+                }
+                render()
+            }
+        }
         toggle(chinese,"候选中显示表情",prefs.candidateEmoji,summary="候选行里混排表情"){prefs.candidateEmoji=it}
         row(chinese, "触点校准", if (PinyinTouchCalibration.isEnabled(this)) "已开启" else "已关闭") {
             startActivity(Intent(this, PinyinTouchCalibrationActivity::class.java))

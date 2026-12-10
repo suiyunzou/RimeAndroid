@@ -112,6 +112,9 @@ abstract class BaseUnrolledCandidateWindow(di: DI) :
                     rules = compactCandidate.candidatePolicyRules(),
                     glyphs = compactCandidate.candidateGlyphs(),
                     highlightedIndex = compactCandidate.adapter.highlightedIdx,
+                    // 纠错反馈学习与横条用同一份分数：展开窗里 L1/L2 的层内顺序与被隐藏
+                    // 的行必须和横条一致，否则「条上没有、展开窗里有」会变成新的怪现象。
+                    scores = com.liyu.ime.candidates.CorrectionFeedbackRuntime.scores(),
                     // 中英文混输关闭时与横条丢同一批纯英文行（引擎下标不变），
                     // 并同样豁免引擎高亮那一行：展开窗里也不能出现「看不见却会被空格提交」。
                     keep = compactCandidate.mixedInputFilter(compactCandidate.adapter.highlightedIdx),

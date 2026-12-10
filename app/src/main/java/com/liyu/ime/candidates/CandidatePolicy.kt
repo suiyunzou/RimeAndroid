@@ -23,6 +23,10 @@ import com.liyu.ime.smart.PinyinSyllables
  *    繁体候选（[Rules.simplified]）。
  * 2. 分层 —— L0（完全匹配）全部在前 → L1（轻纠错）→ L2（重纠错），层内保持引擎顺序，
  *    纠错行带上层号后缀（[CandidateLayering]）。这是「不发明分数」的呈现方式。
+ * 2.5 层内反馈 —— 纠错反馈学习给出的分数**只在 L1/L2 层内**起作用：分数高的提前，
+ *    `score <= `[CorrectionFeedback.HIDE_SCORE] 的纠错行不再显示（引擎高亮行豁免，
+ *    整屏都是纠错行时不隐藏）。L0 不动、层间顺序不动（见 [CandidateLayering.apply] 的
+ *    `scores` 参数）。空快照等价于没有这个功能。
  * 3. 生僻字后置 —— [Rules.rareDemotion]，稳定分区：常用在前、生僻在后，
  *    两段内部相对顺序不变；按层各做一次（层序不被生僻分区打乱）。
  * 4. 表情下限 —— 不在本类里，由调用方在 [apply] 之后接
@@ -204,12 +208,16 @@ object CandidatePolicy {
      *   传入显式快照即可让本函数完全确定，单测用这种方式。
      * @param highlightedIndex 引擎当前高亮、即空格会提交的那一行的引擎下标（-1 表示
      *   未知）。该行**永不过滤**，否则用户会看到被隐藏的行占着空格提交。
+     * @param scores 纠错反馈学习的分数快照（[CorrectionFeedbackScores]）；默认空快照，
+     *   表示「这次没有任何学习结果」，此时行为与引入反馈之前逐项相同。分数只作用于
+     *   L1/L2 的**层内**顺序与可见性（见 [CandidateLayering.apply]）。
      */
     fun apply(
         items: List<IndexedCandidate>,
         rules: Rules,
         glyphs: CandidateGlyphs = CandidateGlyphRegistry.current(),
         highlightedIndex: Int = -1,
+        scores: CorrectionFeedbackScores = CorrectionFeedbackScores.EMPTY,
     ): List<IndexedCandidate> {
         if (items.isEmpty()) return items
         // 先剔掉**没有任何可画内容**的候选（空串、纯空白、零宽/格式字符、独立组合记号）：
@@ -234,7 +242,8 @@ object CandidatePolicy {
         if (filtered.isEmpty()) return bounded
         // 分层呈现：L0 全部在前 → L1 → L2，层内保持引擎顺序（[CandidateLayering] 的契约）。
         // 没有纠错行时它原样返回入参，所以绝大多数输入的菜单顺序一字不动。
-        val layered = CandidateLayering.apply(filtered)
+        // 有 `scores` 时顺序与可见性只在 L1/L2 层内被调整（反馈学习的落点）。
+        val layered = CandidateLayering.apply(filtered, scores, highlightedIndex)
         if (!rules.rareDemotion || !glyphs.isCommonAvailable) return layered
         return demoteRareWithinLayers(layered, glyphs)
     }

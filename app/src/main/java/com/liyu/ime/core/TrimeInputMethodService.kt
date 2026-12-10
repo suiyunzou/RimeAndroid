@@ -1276,6 +1276,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         composingText = ""
         // 连续上屏台账只属于一个编辑器会话：换了编辑器就不再有「本次连续上屏」。
         com.liyu.ime.smart.CommitSegmentRecord.clear()
+        // 纠错反馈学习的「上屏归属」也只属于一个编辑器会话：换输入框后上一帧的候选已经
+        // 不在屏上，再拿它给上屏算账就是猜（宁可不记）。
+        com.liyu.ime.candidates.CorrectionFeedbackRuntime.resetFrame()
         Timber.d("onStartInput: restarting=$restarting")
         com.liyu.ime.smart.OfflinePrivacyPolicy.updateEditor(attribute.inputType, attribute.imeOptions)
         val sensitive = com.liyu.ime.smart.OfflinePrivacyPolicy.sensitiveEditor
@@ -1616,6 +1619,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             inputView?.onNumberAssociationChanged()
             // 词联想：记「上一个词 → 本次词」，并让候选条刷新后续词。
             com.liyu.ime.smart.WordAssociationController.onCommittedText(ic, text)
+            // 纠错反馈学习：拿最近一帧候选判断这次上屏是「接受了纠错」还是「在有纠错的
+            // 情况下选了完全匹配」。归属不明（上屏文本不在那一帧里）时它什么也不记；
+            // 文件读写失败一律降级为无学习，不影响输入（见 CorrectionFeedbackRuntime）。
+            com.liyu.ime.candidates.CorrectionFeedbackRuntime.onCommit(text)
             inputView?.onWordAssociationChanged()
         }
         return true
