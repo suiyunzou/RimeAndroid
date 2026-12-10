@@ -269,7 +269,9 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         "symbols" -> windowManager.attachWindow(SymbolPadWindow(di))
                         // 详细符号页（底部一栏分类图标那页）：九宫格与混合数字页的「符号」键
                         // 用它，避免先落回混合页再多点一次。
-                        "symbols_detail" -> windowManager.attachWindow(SymbolPadWindow(di))
+                        "symbols_detail" -> windowManager.attachWindow(
+                            SymbolPadWindow(di, SymbolPadMode.DETAIL),
+                        )
                         "emoji_variants", "emoji_expand" -> attachEmojiWindow(emoticons = true)
                         "emoji" -> attachEmojiWindow()
                         "clipboard" -> handleClipboardWindow("smart")
