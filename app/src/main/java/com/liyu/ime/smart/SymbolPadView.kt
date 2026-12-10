@@ -22,15 +22,16 @@ import kotlin.math.abs
  * 顶部那条常用标点条不在这里：它占候选栏那一格（`InputBarDelegate`），所以这一页与 26 键
  * 等高。这里只画键帽与分类栏：
  *  - HOME 四行键帽：数字行、符号行、标点/功能行、底行（← / 😊 / 12/34 / 空格 / 换行）；
- *  - DETAIL 三行符号 + 一条 12 格的分类栏，`←` 之后是 11 个分类图标（最近使用、中、英、
- *    括号、货币、数学、数字序号、拼音、假名、希腊、特殊符号）。
+ *  - DETAIL 三行符号 + 一条固定格距、可横向滚动的分类栏，选中多屏分类时该格就地展开成
+ *    屏位胶囊并把右侧分类右推（微信 4.0.1 的形态）。
  *
- * 键位与权重来自 [SymbolPadSpec]，几何来自 [SymbolPadGeometry]，绘制收在
- * [SymbolPadPainter] 里（实机只有这一份画法）。
+ * 两档字重是硬约束（用户特别提过「不要同一面板有的粗有的细」）：
+ *  - 内容键帽：一律 [SYMBOL_SP]，近黑 [key_text_color]（`123`、`⌫` 也是这一档）；
+ *  - 底栏图标：一律 [ICON_SP]（更大）配 `off_key_text_color`（更浅），两行小图标每行
+ *    [ICON_STACK_SP]；不加粗、不做 faux-bold。
  *
- * 输入全部复用既有通道：字符走 `text:` 智能提交（成对符号、语言保持都在那条路径上），
- * 删除走 `KEYCODE_DEL`（与 26 键同一套长按连删节拍），空格/回车走 `KEYCODE_SPACE` /
- * `KEYCODE_ENTER`，长按回车换行走 `line_break`。
+ * 输入全部复用既有通道：字符走 `text:` 智能提交，删除走 `KEYCODE_DEL`，空格/回车走各自
+ * 键码，长按回车换行走 `line_break`。
  */
 class SymbolPadView(context: Context) : View(context) {
     /** 当前页：HOME 或 DETAIL。 */
@@ -38,6 +39,8 @@ class SymbolPadView(context: Context) : View(context) {
         set(value) {
             field = value
             pressed = null
+            clampScroll()
+            ensureBarVisible()
             invalidate()
         }
 
@@ -66,17 +69,14 @@ class SymbolPadView(context: Context) : View(context) {
     /** DETAIL 底栏分类：切到该分类的第一屏。 */
     var onCategory: (String) -> Unit = {}
 
-    /** DETAIL 二级胶囊：切到该屏。 */
+    /** DETAIL 屏位胶囊：切到该屏。 */
     var onScreen: (Int) -> Unit = {}
 
-    /** 点已选中的分类图标：`true` 展开胶囊，`false` 收起。 */
+    /** 屏位胶囊展开/收起：`true` 展开，`false` 收起。 */
     var onToggleScreens: (Boolean) -> Unit = {}
 
     /** 内容区左右滑动切相邻分类：`true` 是下一类（向左滑）。 */
     var onSwipeCategory: (Boolean) -> Unit = {}
-
-    /** 点空白处收起二级胶囊。 */
-    var onDismissScreens: () -> Unit = {}
 
     /** 长按回车是否换行（与 26 键共用同一个开关）。 */
     var holdReturnLineBreak: Boolean = true
@@ -88,15 +88,19 @@ class SymbolPadView(context: Context) : View(context) {
      * 键盘内容视图被主题侧边距内缩的宽度（px，左右各一份）。
      *
      * 由窗口按 `theme.style.keyboardPadding` 传入；几何从 26 键边距里扣掉它，可见左右边距
-     * 才能与字母页对齐（详见 [SymbolPadGeometry] 的构造参数说明）。
+     * 才能与字母页对齐。
      */
     var edgeInsetPx: Int = 0
         set(value) {
             if (field == value) return
             field = value
             cachedGeometry = null
+            clampScroll()
             invalidate()
         }
+
+    /** 分类栏的横向滚动量（px）。固定格距排不下整行时才有值。 */
+    private var barScroll = 0f
 
     private var pressed: SymbolPadHit? = null
     private var downX = 0f
@@ -105,6 +109,8 @@ class SymbolPadView(context: Context) : View(context) {
     private var longHandled = false
     private var repeatStart = 0L
     private var activePointer = -1
+    private var barScrolling = false
+    private var barLastX = 0f
 
     private val deleteRepeat = object : Runnable {
         override fun run() {
@@ -129,12 +135,14 @@ class SymbolPadView(context: Context) : View(context) {
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "符号键盘。点符号上屏；底栏切换分类，点已选中的分类展开分屏，左右滑动换分类；长按删除键连续删除。"
+        contentDescription = "符号键盘。点符号上屏；底栏左右滑动查看全部分类，选中有多屏的分类自动展开屏位条。"
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         cachedGeometry = SymbolPadGeometry(w.toFloat(), h.toFloat(), density, edgeInsetPx.toFloat())
+        clampScroll()
+        ensureBarVisible()
     }
 
     private fun currentGeometry(): SymbolPadGeometry? {
@@ -153,6 +161,25 @@ class SymbolPadView(context: Context) : View(context) {
 
     private fun themeColor(name: String, fallback: Int): Int = runCatching { ink(name) }.getOrElse { fallback }
 
+    private fun clampScroll() {
+        val g = currentGeometry() ?: return
+        barScroll = barScroll.coerceIn(0f, g.barMaxScroll(page))
+    }
+
+    /** 切分类/展开胶囊后，把当前分类（或胶囊）滚进可视区：右侧分类被右推时跟着走。 */
+    private fun ensureBarVisible() {
+        val g = currentGeometry() ?: return
+        val layout = g.barLayout(page, 0f)
+        val box = layout.pill
+            ?: layout.items.firstOrNull {
+                it.screenIndex < 0 && it.key.text == page.selectedCategoryId
+            }?.box
+            ?: return
+        if (box.right - barScroll > width - g.edge) barScroll = box.right - (width - g.edge)
+        if (box.left - barScroll < g.edge) barScroll = box.left - g.edge
+        clampScroll()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val g = currentGeometry() ?: return
@@ -161,6 +188,7 @@ class SymbolPadView(context: Context) : View(context) {
             geometry = g,
             page = page,
             pressed = pressed,
+            barScroll = barScroll,
             keyColor = themeColor("key_back_color", FALLBACK_KEY),
             controlColor = themeColor("off_key_back_color", FALLBACK_OFF),
             pressedColor = themeColor("hilited_key_back_color", FALLBACK_PRESSED),
@@ -183,14 +211,18 @@ class SymbolPadView(context: Context) : View(context) {
                 downY = event.y
                 moved = false
                 longHandled = false
-                pressed = g.hit(page, event.x, event.y)
-                when (keyAt(pressed)?.kind) {
-                    SymbolPadKind.DELETE -> {
-                        repeatStart = SystemClock.uptimeMillis()
-                        postDelayed(deleteRepeat, LONG_PRESS_MS)
+                barScrolling = false
+                barLastX = event.x
+                pressed = g.hit(page, event.x, event.y, barScroll)
+                if (pressed?.zone == SymbolPadZone.CONTENT) {
+                    when (keyAt(pressed)?.kind) {
+                        SymbolPadKind.DELETE -> {
+                            repeatStart = SystemClock.uptimeMillis()
+                            postDelayed(deleteRepeat, LONG_PRESS_MS)
+                        }
+                        SymbolPadKind.ENTER -> if (holdReturnLineBreak) postDelayed(enterHold, LONG_PRESS_MS)
+                        else -> Unit
                     }
-                    SymbolPadKind.ENTER -> if (holdReturnLineBreak) postDelayed(enterHold, LONG_PRESS_MS)
-                    else -> Unit
                 }
                 feedback(pressed, press = true)
                 invalidate()
@@ -199,28 +231,48 @@ class SymbolPadView(context: Context) : View(context) {
             MotionEvent.ACTION_MOVE -> {
                 if (event.findPointerIndex(activePointer) < 0) return true
                 val slop = DRAG_SLOP_DP * density
-                if (!moved && (abs(event.x - downX) > slop || abs(event.y - downY) > slop)) moved = true
+                val inBar = pressed?.zone != SymbolPadZone.CONTENT && downY >= g.contentHeight(page)
+                if (inBar) {
+                    if (!barScrolling && abs(event.x - downX) > slop) {
+                        barScrolling = true
+                        pressed = null
+                        removeCallbacks(deleteRepeat)
+                        removeCallbacks(enterHold)
+                        invalidate()
+                    }
+                    if (barScrolling) {
+                        val max = g.barMaxScroll(page)
+                        barScroll = (barScroll - (event.x - barLastX)).coerceIn(0f, max)
+                        barLastX = event.x
+                        invalidate()
+                    }
+                } else if (!moved && (abs(event.x - downX) > slop || abs(event.y - downY) > slop)) {
+                    moved = true
+                }
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                if (barScrolling) {
+                    barScrolling = false
+                    finish()
+                    return true
+                }
                 val hit = pressed
                 val dx = event.x - downX
                 val dy = event.y - downY
                 val swipeSlop = SWIPE_DP * density
                 val swiped = abs(dx) >= swipeSlop && abs(dy) < abs(dx) * .6f
-                if (swiped && page.mode == SymbolPadMode.DETAIL) {
-                    // 详细符号页左右滑动换分类；HOME 没有相邻页，滑动等于取消。
+                if (swiped && page.isDetail) {
+                    // 内容区左右滑动换分类；HOME 没有相邻页，滑动等于取消。
                     onSwipeCategory(dx < 0f)
                 } else if (hit != null && !moved && !longHandled) {
                     activate(hit)
-                } else if (hit == null && page.screens.isNotEmpty()) {
-                    onDismissScreens()
                 }
                 finish()
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                // 多指以主指针为准：第二根手指按下直接收掉本次手势。
+                barScrolling = false
                 finish()
                 return true
             }
@@ -232,12 +284,21 @@ class SymbolPadView(context: Context) : View(context) {
         // 先取出键：激活可能重建页面（切分类/收起胶囊），之后再取就是新页的键了。
         val key = keyAt(hit) ?: return
         when (hit.zone) {
-            SymbolPadZone.SUBMENU -> key.text.toIntOrNull()?.let(onScreen)
+            SymbolPadZone.SUBMENU -> activateScreen(hit.index)
             SymbolPadZone.BAR -> activateBar(key)
-            SymbolPadZone.CONTENT -> {
-                if (page.screens.isNotEmpty()) onDismissScreens()
-                activateContent(key)
-            }
+            SymbolPadZone.CONTENT -> activateContent(key)
+        }
+    }
+
+    /**
+     * 屏位胶囊：点别的屏切过去；点**当前屏**那一枚收起胶囊（微信里该格被胶囊取代，
+     * 这就是「再次点当前分类收起」的手动收起入口）。
+     */
+    private fun activateScreen(index: Int) {
+        if (index == page.screenIndex) {
+            onToggleScreens(false)
+        } else if (index in page.screens.indices) {
+            onScreen(index)
         }
     }
 
@@ -246,8 +307,8 @@ class SymbolPadView(context: Context) : View(context) {
             SymbolPadKind.LETTERS -> onLetters()
             SymbolPadKind.CATEGORY, SymbolPadKind.RECENT -> {
                 if (key.text == page.selectedCategoryId) {
-                    // 已经在这一类：再点一次展开/收起分屏胶囊；只有一屏的分类没有可展开的内容。
-                    if (page.screenCount > 1) onToggleScreens(page.screens.isEmpty())
+                    // 已选中但胶囊是收起的：再点一次重新展开；单屏分类没有可展开的内容。
+                    if (page.screenCount > 1 && page.screens.isEmpty()) onToggleScreens(true)
                 } else {
                     onCategory(key.text)
                 }
@@ -308,68 +369,54 @@ class SymbolPadView(context: Context) : View(context) {
 
     companion object {
         /**
-         * 数字键的主字号。
+         * 内容键帽的字号（唯一一档）。
          *
-         * 参考图（微信符号页 / 数字面板）量到数字字高 43.5 px ≈ 14.5 dp，换算成 20 sp；
-         * 本页此前 22 sp，比参考图大约 12%。
+         * 参考图键帽 ink 34 px（密度 3 时约 11.3 dp），19 sp 在实机上量到同档；数字、符号、
+         * `123`、`⌫` 全部用这一档，颜色也统一 `key_text_color`。
          */
-        const val LABEL_SP = 20f
-
-        /** 半角符号（`- / : ~ ( ) … @ “ ”`）的字号：参考图比数字再小一档。 */
         const val SYMBOL_SP = 19f
 
-        /**
-         * 中文功能字（`符号` / 空格 / 换行 / 搜索）的字号。
-         *
-         * 参考图里这几个字明显比数字小：`符号` 两字宽 85 px，实机 16 sp 量到 91 px、15 sp
-         * 量到 85 px，所以取 15；键内留白因此比原来大一圈。
-         */
+        /** HOME 数字键的主字号；DETAIL 不用这一档。 */
+        const val LABEL_SP = 20f
+
+        /** HOME 中文功能字（`符号` / 空格 / `换行`）的字号；DETAIL 不用这一档。 */
         const val FUNCTION_SP = 15f
 
-        /** 分类键的字号。 */
+        /** HOME 分类/功能键的辅字号。 */
         const val COMPACT_SP = 15f
 
-        /** 「12/34」上下两行各自：参考图每行墨高约 22 px、两行合起来 49 px。 */
+        /** HOME 「12/34」上下两行各自的字号。 */
         const val STACKED_SP = 11f
 
-        /** 表情键里空心圆脸的直径：参考图实测 52 px ≈ 17.5 dp。 */
+        /** HOME 表情键里空心圆脸的直径。 */
         const val EMOJI_DP = 18f
 
-        /**
-         * 回字母页箭头的标称宽度。
-         *
-         * 参考图箭头的墨迹 40 × 24 px（含 5 px 笔画），14 dp 在实机上量到 47 × 31 px，
-         * 12 dp 后是 41 × 26 px，与参考图只差 1–2 px。
-         */
+        /** HOME 回字母页箭头的标称宽度。 */
         const val BACK_ARROW_DP = 12f
 
         /**
-         * 底栏分类图标的字号。
+         * 底栏分类图标的字号（第二档，也是唯一一档底栏字形）。
          *
-         * 参考图量到「中 / 英 / あ」的墨高 36–38 px（1080 px 宽，密度约 2.75），换算约 15 dp；
-         * 实机 16 sp 偏小、两行小图标显挤，取 17 sp（格宽 28.9 dp 仍放得下，字形缩放在
-         * [SymbolPadPainter] 里按格宽兜底）。
+         * 微信底栏单行图标比键帽字形大 3–6 px、笔画更细、颜色更浅；这里用「大一号 + 灰」近似，
+         * 不加粗。两行小图标每行 [ICON_STACK_SP]。
          */
-        const val ICON_SP = 17f
+        const val ICON_SP = 21f
 
-        /** 两行小图标（`+×/÷`、`$¥/€`、`一二/三`）每行的字号：17 sp 下取 9 sp 才不挤。 */
-        const val ICON_STACK_SP = 9f
+        /** 底栏两行小图标（`+ =\n× ÷`、`{ }\n《 》` 等）每行的字号。 */
+        const val ICON_STACK_SP = 9.5f
 
-        /** 二级胶囊里的字形字号：比底栏小一号。 */
-        const val CHIP_SP = 14f
-
-        /** 底栏「最近使用」的线稿时钟直径：17 sp 字号下同步放大到 16 dp。 */
+        /** 底栏「最近使用」的线稿时钟直径。 */
         const val CLOCK_DP = 16f
 
-        /** 底栏格里的返回箭头宽度：参考图 40 px ≈ 13 dp。 */
-        const val BAR_BACK_DP = 13f
+        /** 底栏返回箭头的宽度。 */
+        const val BAR_BACK_DP = 15f
 
         /** 空态提示的字号。 */
         const val HINT_SP = 15f
 
         private const val LONG_PRESS_MS = 450L
 
-        /** 拖过这么多像素就算滑动（取消本次点按）。 */
+        /** 拖过这么多像素就算滑动/滚动（取消本次点按）。 */
         private const val DRAG_SLOP_DP = 6f
 
         /** 横向滑过这么多像素、且明显比纵向长，才算换分类手势。 */
@@ -379,22 +426,22 @@ class SymbolPadView(context: Context) : View(context) {
         private const val FALLBACK_PRESSED = 0xFFB9C4D2.toInt()
         private const val FALLBACK_OFF = 0xFFDCDEE3.toInt()
         private const val FALLBACK_INK = 0xFF222222.toInt()
-        private const val FALLBACK_OFF_INK = 0xFF444444.toInt()
+        private const val FALLBACK_OFF_INK = 0xFF666770.toInt()
         private const val FALLBACK_BACK = 0xFFEDEEF1.toInt()
 
-        /** 分类栏选中圆底的混色比例：参考图底 216 → 圆底 204，约 5% 墨色。 */
-        internal const val PLATE_BLEND = 0.07f
+        /** 分类栏选中圆底的混色比例：参考图底 225 → 圆底 203，约 10% 墨色。 */
+        internal const val PLATE_BLEND = 0.10f
 
-        /** 二级胶囊条底色的混色比例。 */
-        internal const val PILL_BLEND = 0.05f
+        /** 屏位胶囊条底色的混色比例。 */
+        internal const val PILL_BLEND = 0.08f
     }
 }
 
 /**
  * 符号页的唯一画法。
  *
- * 键帽圆角、行缝与左右边距全部来自 [SymbolPadGeometry]（26 键同一套），文字绘制复用数字
- * 面板的 [NumberPadPainter.drawCentered]，所以两页的键帽观感不会各写一套后慢慢分叉。
+ * 键帽圆角、行缝与左右边距全部来自 [SymbolPadGeometry]（26 键同一套）；DETAIL 的内容键帽
+ * 只用一档字号/颜色，底栏图标用另一档（更大 + 更浅），面板里不再出现第三种粗细。
  */
 internal object SymbolPadPainter {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -404,6 +451,7 @@ internal object SymbolPadPainter {
         geometry: SymbolPadGeometry,
         page: SymbolPadPage,
         pressed: SymbolPadHit?,
+        barScroll: Float,
         keyColor: Int,
         controlColor: Int,
         pressedColor: Int,
@@ -423,6 +471,7 @@ internal object SymbolPadPainter {
                     canvas = canvas,
                     box = box,
                     key = key,
+                    detail = page.isDetail,
                     pressed = pressed == SymbolPadHit(SymbolPadZone.CONTENT, rowIndex, column),
                     keyColor = keyColor,
                     controlColor = controlColor,
@@ -442,23 +491,13 @@ internal object SymbolPadPainter {
             geometry = geometry,
             page = page,
             pressed = pressed,
+            barScroll = barScroll,
             ink = ink,
             controlInk = controlInk,
             pressedColor = pressedColor,
             plateColor = ColorUtils.blendARGB(backdropColor, ink, SymbolPadView.PLATE_BLEND),
-            density = density,
-            scaledDensity = scaledDensity,
-        )
-        drawScreens(
-            canvas = canvas,
-            geometry = geometry,
-            page = page,
-            pressed = pressed,
-            keyColor = keyColor,
-            pressedColor = pressedColor,
-            ink = ink,
-            controlInk = controlInk,
             pillColor = ColorUtils.blendARGB(backdropColor, ink, SymbolPadView.PILL_BLEND),
+            density = density,
             scaledDensity = scaledDensity,
         )
         if (page.emptyHint.isNotEmpty()) {
@@ -479,6 +518,7 @@ internal object SymbolPadPainter {
         canvas: Canvas,
         box: NumberPadBox,
         key: SymbolPadKey,
+        detail: Boolean,
         pressed: Boolean,
         keyColor: Int,
         controlColor: Int,
@@ -492,8 +532,7 @@ internal object SymbolPadPainter {
     ) {
         val space = key.kind == SymbolPadKind.SPACE
         val function = key.kind != SymbolPadKind.COMMIT && !space
-        // 几何给出的矩形就是键帽可见范围：列间缝已经算在 [SymbolPadGeometry.row] 里，
-        // 这里再内缩一次会把缝翻倍（实测 12 px → 24 px、键宽 93 → 80 px）。
+        // 几何给出的矩形就是键帽可见范围：列间缝已经算在 [SymbolPadGeometry.row] 里。
         val visual = RectF(box.left, box.top, box.right, box.bottom)
         if (visual.width() <= 0f || visual.height() <= 0f) return
         val corner = SymbolPadGeometry.CORNER_DP * density
@@ -501,13 +540,13 @@ internal object SymbolPadPainter {
         paint.color = when {
             pressed -> pressedColor
             function -> controlColor
-            // 空格与数字/符号一样是白键帽（26 键空格也是白键），不跟着功能键变灰。
+            // 空格与数字/符号一样是白键帽（26 键空格也是白键）。
             else -> keyColor
         }
         canvas.drawRoundRect(visual, corner, corner, paint)
-        val textColor = if (function) controlInk else ink
+        // DETAIL 的内容键帽只有一档：背景是否灰不看，字形一律主墨色（`123`、`⌫` 也是）。
+        val textColor = if (detail) ink else if (function) controlInk else ink
         when (key.kind) {
-            // 「回字母页」与其它功能键同一副灰底墨色，只是把原来那三个字母换成线稿返回箭头。
             SymbolPadKind.LETTERS -> {
                 ReferenceBackIcon.draw(
                     canvas = canvas,
@@ -522,8 +561,6 @@ internal object SymbolPadPainter {
                 )
                 return
             }
-            // 表情固定画本工程自己的深色空心圆脸（[ReferenceEmojiIcon]），不依赖系统彩色
-            // emoji 字体——有的机型会把它渲染成微信那种实心黄脸。
             SymbolPadKind.EMOJI -> {
                 ReferenceEmojiIcon.draw(
                     canvas = canvas,
@@ -555,8 +592,7 @@ internal object SymbolPadPainter {
             )
             return
         }
-        // HOME 的「12/34」按参考图画成上下两行（单行五个字符在 1.1 格宽的键里会缩到看不清）；
-        // DETAIL 的「123」是单行数字键，不套这个叠画。
+        // HOME 的「12/34」按参考图画成上下两行；DETAIL 的「123」是单行数字键。
         if (key.kind == SymbolPadKind.NUMBERS && key.label == "12/34") {
             drawStacked(
                 canvas = canvas,
@@ -565,16 +601,15 @@ internal object SymbolPadPainter {
                 box = visual,
                 sizeSp = SymbolPadView.STACKED_SP,
                 textColor = textColor,
-                bold = false,
                 scaledDensity = scaledDensity,
             )
             return
         }
         val sizeSp = when {
+            // 两档硬约束：DETAIL 的一切内容键都是同一档。
+            detail -> SymbolPadView.SYMBOL_SP
             key.kind == SymbolPadKind.SPACE -> SymbolPadView.COMPACT_SP + 2f
-            // ⌫ 是与半角符号同一档的字形（参考图量到 42 px 高，与 19 sp 相符）。
             key.kind == SymbolPadKind.DELETE -> SymbolPadView.SYMBOL_SP
-            // 中文功能字（符号 / 换行 / 搜索）比数字小一档，与参考图一致。
             key.kind != SymbolPadKind.COMMIT -> SymbolPadView.FUNCTION_SP
             key.text.length == 1 && key.text[0].isDigit() -> SymbolPadView.LABEL_SP
             else -> SymbolPadView.SYMBOL_SP
@@ -592,46 +627,71 @@ internal object SymbolPadPainter {
     }
 
     /**
-     * 底部分类栏：字形 + 选中圆底。
+     * 底部分类栏：字形 + 选中圆底，选中的多屏分类就地展开成胶囊。
      *
-     * 未选中的图标用 `off_key_text_color`（略淡的墨色），选中的用主墨色并加一层淡圆底，
-     * 与参考图「未选中只有字形、选中项有淡灰圆」一致；圆底是键盘底色与墨色的 7% 混合，
-     * 深浅主题都跟着底走。
+     * 未选中的图标用 `off_key_text_color`（更浅、配合更大的字号形成第二档），选中的用主墨色
+     * 并加一层淡圆底；胶囊里的当前屏近黑、其余屏灰。
      */
     private fun drawCategoryBar(
         canvas: Canvas,
         geometry: SymbolPadGeometry,
         page: SymbolPadPage,
         pressed: SymbolPadHit?,
+        barScroll: Float,
         ink: Int,
         controlInk: Int,
         pressedColor: Int,
         plateColor: Int,
+        pillColor: Int,
         density: Float,
         scaledDensity: Float,
     ) {
-        val cells = geometry.barCells(page.categoryBar.size)
-        page.categoryBar.forEachIndexed { index, key ->
-            val box = cells.getOrNull(index) ?: return@forEachIndexed
-            val selected = key.kind != SymbolPadKind.LETTERS && key.text == page.selectedCategoryId
-            val isPressed = pressed == SymbolPadHit(SymbolPadZone.BAR, index)
-            val radius = minOf(box.width * .44f, box.height * .36f)
-            if (selected || isPressed) {
+        val layout = geometry.barLayout(page, barScroll)
+        val pill = layout.pill
+        if (pill != null) {
+            paint.style = Paint.Style.FILL
+            paint.color = pillColor
+            val radius = pill.height / 2f
+            canvas.drawRoundRect(
+                RectF(pill.left, pill.top, pill.right, pill.bottom),
+                radius,
+                radius,
+                paint,
+            )
+        }
+        layout.items.forEach { item ->
+            val box = item.box
+            val screen = item.screenIndex >= 0
+            val selected = if (screen) {
+                item.screenIndex == page.screenIndex
+            } else {
+                item.key.kind != SymbolPadKind.LETTERS && item.key.text == page.selectedCategoryId
+            }
+            val isPressed = if (screen) {
+                pressed == SymbolPadHit(SymbolPadZone.SUBMENU, item.screenIndex)
+            } else {
+                pressed == SymbolPadHit(SymbolPadZone.BAR, item.barIndex)
+            }
+            if ((selected && !screen) || isPressed) {
                 paint.style = Paint.Style.FILL
                 paint.color = if (isPressed) pressedColor else plateColor
-                canvas.drawCircle(box.centerX, box.centerY, radius, paint)
+                canvas.drawCircle(
+                    box.centerX,
+                    box.centerY,
+                    minOf(box.width * .43f, box.height * .34f),
+                    paint,
+                )
             }
-            // 选中项用主墨色、其余淡一档；箭头与时钟本来就是线稿，颜色跟着同一档走。
             val color = if (selected) ink else controlInk
-            when (key.kind) {
+            when (item.key.kind) {
                 SymbolPadKind.LETTERS -> ReferenceBackIcon.draw(
                     canvas = canvas,
                     cx = box.centerX,
                     cy = box.centerY,
                     width = minOf(
                         SymbolPadView.BAR_BACK_DP * density,
-                        box.width * .45f,
-                        box.height * .5f,
+                        box.width * .5f,
+                        box.height * .42f,
                     ),
                     color = color,
                 )
@@ -641,77 +701,29 @@ internal object SymbolPadPainter {
                     cy = box.centerY,
                     diameter = minOf(
                         SymbolPadView.CLOCK_DP * density,
-                        box.width * .52f,
-                        box.height * .46f,
+                        box.width * .5f,
+                        box.height * .4f,
                     ),
                     color = color,
                     density = density,
                 )
                 else -> drawGlyph(
                     canvas = canvas,
-                    label = key.label,
+                    label = item.key.label,
                     box = box,
                     color = color,
                     scaledDensity = scaledDensity,
+                    sizeSp = SymbolPadView.ICON_SP,
                 )
             }
-        }
-    }
-
-    /** 二级胶囊条：一条淡色圆角条 + 每屏一个字形，当前屏与按下态各有一层圆角底。 */
-    private fun drawScreens(
-        canvas: Canvas,
-        geometry: SymbolPadGeometry,
-        page: SymbolPadPage,
-        pressed: SymbolPadHit?,
-        keyColor: Int,
-        pressedColor: Int,
-        ink: Int,
-        controlInk: Int,
-        pillColor: Int,
-        scaledDensity: Float,
-    ) {
-        val chips = geometry.screenChips(page)
-        val pill = geometry.screenChipPill(page) ?: return
-        val first = chips.first()
-        val corner = first.height / 2f
-        paint.style = Paint.Style.FILL
-        paint.color = pillColor
-        canvas.drawRoundRect(
-            RectF(pill.left, pill.top, pill.right, pill.bottom),
-            corner,
-            corner,
-            paint,
-        )
-        page.screens.forEachIndexed { index, key ->
-            val box = chips.getOrNull(index) ?: return@forEachIndexed
-            val selected = key.text.toIntOrNull() == page.screenIndex
-            val isPressed = pressed == SymbolPadHit(SymbolPadZone.SUBMENU, index)
-            if (selected || isPressed) {
-                paint.color = if (isPressed) pressedColor else keyColor
-                canvas.drawRoundRect(
-                    RectF(box.left, box.top, box.right, box.bottom),
-                    corner,
-                    corner,
-                    paint,
-                )
-            }
-            drawGlyph(
-                canvas = canvas,
-                label = key.label,
-                box = box,
-                color = if (selected) ink else controlInk,
-                scaledDensity = scaledDensity,
-                sizeSp = SymbolPadView.CHIP_SP,
-            )
         }
     }
 
     /**
-     * 画一个分类字形：单行直接居中，`\n` 分成两行的小图标（`+×/÷`、`$¥/€`、`一二/三`）。
+     * 画一个分类字形：单行直接居中，`\n` 分成两行（微信那套 2×2 小图标）。
      *
-     * 两行图标每行小一号，两行合起来的高度与单行字形的墨高相当——参考图里 `$¥€` 那枚正是
-     * 这样叠的。
+     * 两行图标每行用 [SymbolPadView.ICON_STACK_SP]，两行合起来的高度与单行字形相当。
+     * 行内空格保留：`+ =` 与 `+  =` 的间距是图标的一部分。
      */
     private fun drawGlyph(
         canvas: Canvas,
@@ -719,14 +731,13 @@ internal object SymbolPadPainter {
         box: NumberPadBox,
         color: Int,
         scaledDensity: Float,
-        sizeSp: Float = SymbolPadView.ICON_SP,
+        sizeSp: Float,
     ) {
         paint.style = Paint.Style.FILL
         paint.color = color
         paint.typeface = Typeface.DEFAULT
         paint.textAlign = Paint.Align.CENTER
         val lines = label.split('\n')
-        // 两行小图标每行用更小的字号，单行图标用整格字号；两者都按格宽兜底缩放。
         var size = (if (lines.size > 1) SymbolPadView.ICON_STACK_SP else sizeSp) * scaledDensity
         paint.textSize = size
         val widest = lines.maxOf { paint.measureText(it) }
@@ -747,7 +758,7 @@ internal object SymbolPadPainter {
         }
     }
 
-    /** 线稿时钟：外圈 + 时针（12 点）与分针（9 点），不依赖系统 emoji 字体。 */
+    /** 线稿时钟：外圈 + 时针（12 点）与分针（3 点），不依赖系统 emoji 字体。 */
     private fun drawClock(canvas: Canvas, cx: Float, cy: Float, diameter: Float, color: Int, density: Float) {
         if (diameter <= 0f) return
         val radius = diameter / 2f
@@ -758,10 +769,10 @@ internal object SymbolPadPainter {
         canvas.drawCircle(cx, cy, (radius - paint.strokeWidth / 2f).coerceAtLeast(0f), paint)
         paint.strokeWidth = (1.4f * density).coerceAtLeast(1f)
         canvas.drawLine(cx, cy, cx, cy - radius * .52f, paint)
-        canvas.drawLine(cx, cy, cx - radius * .46f, cy, paint)
+        canvas.drawLine(cx, cy, cx + radius * .42f, cy, paint)
     }
 
-    /** 上下两行的键帽文字（`12/34`）：每行在自己的半格里居中，参考图就是这样画的。 */
+    /** 上下两行的键帽文字（HOME 的 `12/34`）。 */
     private fun drawStacked(
         canvas: Canvas,
         top: String,
@@ -769,16 +780,14 @@ internal object SymbolPadPainter {
         box: RectF,
         sizeSp: Float,
         textColor: Int,
-        bold: Boolean,
         scaledDensity: Float,
     ) {
         paint.style = Paint.Style.FILL
         paint.color = textColor
-        paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        paint.typeface = Typeface.DEFAULT
         paint.textAlign = Paint.Align.CENTER
         val size = sizeSp * scaledDensity
         paint.textSize = size
-        // 两行靠得比单倍行距紧：参考图的两行合起来约 49 px，行距约 0.8 倍字高。
         val lineHeight = (box.height() / 2f).coerceAtMost(size * .8f)
         val offset = (paint.ascent() + paint.descent()) / 2f
         canvas.drawText(top, box.centerX(), box.centerY() - lineHeight / 2f - offset, paint)
