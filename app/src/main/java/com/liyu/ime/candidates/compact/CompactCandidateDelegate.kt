@@ -27,6 +27,8 @@ import com.liyu.ime.candidates.CandidateOrdering
 import com.liyu.ime.candidates.CandidatePolicy
 import com.liyu.ime.candidates.CandidateViewHolder
 import com.liyu.ime.candidates.CandidateVisibility
+import com.liyu.ime.candidates.CorrectionFeedback
+import com.liyu.ime.candidates.CorrectionFeedbackRuntime
 import com.liyu.ime.candidates.IndexedCandidate
 import com.liyu.ime.candidates.unrolled.window.FlexboxUnrolledCandidateWindow
 import com.liyu.ime.core.InputView
@@ -422,7 +424,8 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         }
         val rules = candidatePolicyRules()
         appliedRules = rules
-        val visible = CandidatePolicy.apply(merged, rules, glyphSnapshot(), highlighted)
+        val feedback = CorrectionFeedbackRuntime.scores()
+        val visible = CandidatePolicy.apply(merged, rules, glyphSnapshot(), highlighted, feedback)
         if (smartItems.isNotEmpty() || correctedItems.isNotEmpty()) {
             // 本地行的下标是 -1，引擎日志（Rime.kt 的 resp）看不到它们；设备侧核对
             // 「条上显示什么、点选提交什么」时这两行是唯一来源。
@@ -431,6 +434,20 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
             )
         }
         val displayed = CandidateOrdering.applyEmojiFloor(visible)
+        // 纠错反馈学习：这一帧显示出去的候选就是「上屏归属」的现场（[CorrectionFeedbackRuntime]
+        // 的 onCommit 用它判断用户接受/否掉了哪一对）。放在表情下限之后，记的是用户真正
+        // 看到的顺序与行。空列表不会建帧。
+        CorrectionFeedbackRuntime.onFrame(displayed, candidateContext.composition.preedit.orEmpty())
+        if (!feedback.isEmpty) {
+            val scored = displayed.mapNotNull { item ->
+                val pair = CorrectionFeedback.pairOf(item.candidate.comment) ?: return@mapNotNull null
+                "correction-feedback: pair=${pair.input}->${pair.corrected} " +
+                    "layer=${item.layer} score=${feedback.scoreOf(pair)} text=${item.candidate.text}"
+            }
+            if (scored.isNotEmpty()) {
+                com.liyu.ime.smart.FastTypeTrace.log { scored.joinToString("\n") }
+            }
+        }
         firstDisplayed = displayed.firstOrNull()
         adapter.updateCandidates(displayed, total, highlighted)
     }

@@ -9,6 +9,7 @@ import com.liyu.daemon.RimeSession
 import com.liyu.ime.candidates.CandidateDeduplicator
 import com.liyu.ime.candidates.CandidateGlyphs
 import com.liyu.ime.candidates.CandidatePolicy
+import com.liyu.ime.candidates.CorrectionFeedbackScores
 import com.liyu.ime.candidates.IndexedCandidate
 import com.osfans.trime.core.CandidateProto
 
@@ -36,6 +37,7 @@ class CandidatesPagingSource(
     private val rules: CandidatePolicy.Rules = CandidatePolicy.Rules.NONE,
     private val glyphs: CandidateGlyphs = CandidateGlyphs.EMPTY,
     private val highlightedIndex: Int = -1,
+    private val scores: CorrectionFeedbackScores = CorrectionFeedbackScores.EMPTY,
     private val keep: ((CandidateProto, Int) -> Boolean)? = null,
 ) : PagingSource<Int, IndexedCandidate>() {
     private val seen = precedingTexts.toMutableSet()
@@ -53,7 +55,7 @@ class CandidatesPagingSource(
         // Engine indices survive both deduplication and the display policy: the strip
         // and this list address candidates by `startIndex + offset`, never by position.
         val collected = CandidateDeduplicator.collect(candidates, startIndex, seen, expected, keep)
-        val visible = CandidatePolicy.apply(collected, rules, glyphs, highlightedIndex)
+        val visible = CandidatePolicy.apply(collected, rules, glyphs, highlightedIndex, scores)
         return LoadResult.Page(visible, null, next).also {
             completedPages[startIndex] = it
         }

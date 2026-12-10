@@ -39,6 +39,9 @@ enum class CandidateLayer(
  * 3. **宁可不判。** 没有 `⁣local:` 头的行（词典、短语、英文、符号、以及句法通道原样
  *    透传的行）全部算 L0。前端**看不出**句法产物与词典词的差别，把它们猜成 L2 会把
  *    正常候选打到后面，代价远大于漏判。
+ * 4. **反馈学习只在层内。** 纠错反馈学习（[CorrectionFeedback]）给出的分数只调整 L1/L2
+ *    的层内顺序与可见性；它**不是**全局分数，永远不会与 L0 比较，所以「纠错候选跑到
+ *    完全匹配前面」在结构上不可能发生（拼接顺序是 `exact + light + heavy`）。
  *
  * 分层只在**显示列表**上进行：不改 [IndexedCandidate.index]（仍是引擎下标）、不去重、
  * 不改分页游标，所以点选、空格提交与展开窗的分页语义都不变。
@@ -90,28 +93,91 @@ object CandidateLayering {
      *
      * 全都在 L0 时原样返回入参（不复制列表）：绝大多数输入没有纠错行，这条快路径让
      * 分层对菜单顺序零影响。
+     *
+     * @param scores 纠错反馈学习给出的分数快照（[CorrectionFeedbackScores]）。**只用于
+     *   L1/L2 层内**：分数高的提前、`score <= `[CorrectionFeedback.HIDE_SCORE] 的不再显示；
+     *   L0 一行不动，层间顺序（L0 全部在前）与分数无关。空快照等价于没有这个功能。
+     * @param protectedIndex 引擎当前高亮行（空格提交的那一行）的引擎下标，`-1` 表示未知。
+     *   该行**永不隐藏**，否则会出现「看不见却会被空格提交」的行。
      */
-    fun apply(items: List<IndexedCandidate>): List<IndexedCandidate> {
+    fun apply(
+        items: List<IndexedCandidate>,
+        scores: CorrectionFeedbackScores = CorrectionFeedbackScores.EMPTY,
+        protectedIndex: Int = -1,
+    ): List<IndexedCandidate> {
         if (items.isEmpty()) return items
         val layers = Array(items.size) { classify(items[it].candidate.comment) }
         if (layers.all { it == CandidateLayer.EXACT }) return items
         val exact = ArrayList<IndexedCandidate>(items.size)
-        val light = ArrayList<IndexedCandidate>(2)
-        var heavy: ArrayList<IndexedCandidate>? = null
+        val lightRows = ArrayList<IndexedCandidate>(2)
+        val heavyRows = ArrayList<IndexedCandidate>(2)
         for (position in items.indices) {
             val item = items[position]
             when (layers[position]) {
                 CandidateLayer.EXACT -> exact += item
-                CandidateLayer.LIGHT -> light += item.copy(layer = CandidateLayer.LIGHT)
-                CandidateLayer.HEAVY ->
-                    (heavy ?: ArrayList<IndexedCandidate>(2).also { heavy = it })
-                        .add(item.copy(layer = CandidateLayer.HEAVY))
+                CandidateLayer.LIGHT -> lightRows += item.copy(layer = CandidateLayer.LIGHT)
+                CandidateLayer.HEAVY -> heavyRows += item.copy(layer = CandidateLayer.HEAVY)
             }
+        }
+        if (scores.isEmpty) {
+            val plain = ArrayList<IndexedCandidate>(items.size)
+            plain += exact
+            plain += lightRows
+            plain += heavyRows
+            return plain
+        }
+        var light = adjustWithinLayer(lightRows, scores, protectedIndex, hide = true)
+        var heavy = adjustWithinLayer(heavyRows, scores, protectedIndex, hide = true)
+        // 没有任何 L0 行时（整屏都是纠错行），隐藏可能把候选栏清空；这时整体退回
+        // 「只重排、不隐藏」（与 CandidatePolicy 里「整屏被过滤时退回上一步」同一取舍）。
+        if (exact.isEmpty() && light.isEmpty() && heavy.isEmpty()) {
+            light = adjustWithinLayer(lightRows, scores, protectedIndex, hide = false)
+            heavy = adjustWithinLayer(heavyRows, scores, protectedIndex, hide = false)
         }
         val out = ArrayList<IndexedCandidate>(items.size)
         out += exact
         out += light
-        heavy?.let(out::addAll)
+        out += heavy
         return out
+    }
+
+    /**
+     * **层内**按分数重排（并可隐藏低分），不跨层。
+     *
+     * 三条不变式：
+     * 1. 入参必须是**同一层**的连续片段；返回的仍是这一层的行，所以 `L0 ++ L1 ++ L2`
+     *    的拼接顺序不可能被改写——纠错行再高分也进不到 L0 前面。
+     * 2. 分数相同的行保持入参顺序（稳定排序）。没有记忆的行分数为 0，一堆 0 分行的
+     *    相对顺序与改动前逐项相同，因此「第一次听说这件事」的用户看到的顺序没变。
+     * 3. 隐藏只发生在这一层；引擎高亮行豁免。
+     */
+    private fun adjustWithinLayer(
+        items: List<IndexedCandidate>,
+        scores: CorrectionFeedbackScores,
+        protectedIndex: Int,
+        hide: Boolean,
+    ): List<IndexedCandidate> {
+        if (items.isEmpty()) return items
+        if (!hide && items.size < 2) return items
+        val kept = ArrayList<IndexedCandidate>(items.size)
+        val values = ArrayList<Double>(items.size)
+        for (item in items) {
+            val score = scores.scoreOf(item)
+            if (hide && score <= CorrectionFeedback.HIDE_SCORE &&
+                !(protectedIndex >= 0 && item.index == protectedIndex)
+            ) {
+                continue
+            }
+            kept += item
+            values += score
+        }
+        if (kept.size < 2) return kept
+        // 分数全一样时不必重排：直接返回过滤后的列表（仍然稳定、也省一次排序）。
+        val first = values[0]
+        if (values.all { it == first }) return kept
+        // 稳定排序（Kotlin 的 sortedWith 走 java.util.List.sort，Timsort 保序）。
+        return kept.indices
+            .sortedWith(compareByDescending<Int> { values[it] })
+            .map { kept[it] }
     }
 }
