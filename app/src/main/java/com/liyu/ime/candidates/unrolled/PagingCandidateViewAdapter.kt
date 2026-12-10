@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.DiffUtil
 import com.liyu.ime.candidates.IndexedCandidate
 import com.liyu.data.theme.ThemeScope
 import com.liyu.ime.candidates.CandidateItemUi
+import com.liyu.ime.candidates.CandidateLayering
 import com.liyu.ime.candidates.CandidateViewHolder
 
 open class PagingCandidateViewAdapter(
@@ -55,7 +56,7 @@ open class PagingCandidateViewAdapter(
         val item = getItem(position) ?: return
         val idx = item.index
         val highlighted = idx == highlightedIndex
-        holder.ui.update(item.candidate, highlighted)
+        holder.ui.update(item.candidate, highlighted, correctionTag = CandidateLayering.tagOf(item.layer))
         holder.bind(item)
     }
 }

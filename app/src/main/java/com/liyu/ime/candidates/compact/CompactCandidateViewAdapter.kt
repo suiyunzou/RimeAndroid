@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.chad.library.adapter4.BaseQuickAdapter
 import com.liyu.data.theme.ThemeScope
 import com.liyu.ime.candidates.CandidateItemUi
+import com.liyu.ime.candidates.CandidateLayering
 import com.liyu.ime.candidates.CandidatePresentation
 import com.liyu.ime.candidates.CandidateViewHolder
 import com.liyu.ime.candidates.IndexedCandidate
@@ -52,7 +53,13 @@ class CompactCandidateViewAdapter(val scope: ThemeScope) : BaseQuickAdapter<Inde
         // Local rows use index -1, which must never inherit the "no highlight" -1.
         val highlighted = item.index >= 0 && item.index == highlightedIdx
         val pillRow = LandscapeShapeState.landscapeCandidateRow
-        holder.ui.update(item.candidate, highlighted, allowAccent, firstInRow = position == 0)
+        holder.ui.update(
+            item.candidate,
+            highlighted,
+            allowAccent,
+            firstInRow = position == 0,
+            correctionTag = CandidateLayering.tagOf(item.layer),
+        )
         holder.bind(item)
         // 横屏「整行候选行」的候选间距（微信同机实测 27.7 dp）：每枚候选自己是 11.4 dp
         // 左右内边距，两侧相加 22.8 dp，这里补 4.9 dp 的格间距。竖屏（pillRow = false）

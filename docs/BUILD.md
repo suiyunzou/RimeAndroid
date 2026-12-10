@@ -129,7 +129,7 @@ pwsh -File scripts/fetch-native-sources.ps1 -Component 'app/src/main/jni/librime
 - [`cmake/LiyuCorrectorUnlock.cmake`](../app/src/main/jni/cmake/LiyuCorrectorUnlock.cmake)：只做一件事，修掉 `EditDistanceCorrector::ToleranceSearch` 里 `jump_pos[key_len]` 的越界读（`jump_pos` 只有 `key_len` 个元素，`del_pos` 却跑到 `max_match == key_len`）。那段代码在上游的 `#if 0` 里，今天不可达；按上游的 bug 修，不是特性开关。
 - 两处都遵守同一条规矩：每个替换都以一段精确的上游片段为锚点，锚点缺失或不唯一时 `configure` 直接失败，所以升级 `native-source-lock.json` 的提交只会暴露差异，不会静默丢掉改动；重复 `configure` 命中标记后跳过，不会叠加。
 
-`liyu_beam_char_grammar` 复合 grammar 是承重件，不是残骸：同一 APK 只改 `grammar/delta_weight`（0.0 vs 0.9）的受控 A/B，让 2200 条菜单里 2084 条、1100 条首行里 394 条发生变化。出厂默认因此是 0.9，字符模型必须在诗人搜索内部参与打分（理由与实测见 `wanxiang.schema.yaml` 的 `grammar` 段注释）。
+`liyu_beam_char_grammar` 复合 grammar 是承重件，不是残骸：同一 APK 只改 `grammar/delta_weight`（0.0 vs 0.9）的受控 A/B，让 2200 条菜单里 2084 条、1100 条首行里 394 条发生变化。这也是它必须留在原生库里的原因——字符模型要在诗人搜索**内部**参与打分（理由与实测见 `wanxiang.schema.yaml` 的 `grammar` 段注释）。注意出厂值不等于那次 A/B 的测量值：2026-12-10 的止血轮把出厂 λ 改回 `0`（`0.9` 是 2026-12-03 到该轮之间的值），组件与开关都保留，改的是一个 YAML 数字，不需要重编原生库。
 
 历史上曾存在过一个 `patches/lua.patch`（给 `lua5.4/liolib.c` 的 `LUA_USE_POSIX` 分支加 Android 判断），但它从未被任何脚本或 CMake 引用，因为无引用已从仓库移除。若要改 Lua 源码，仍按上面的规矩办。
 

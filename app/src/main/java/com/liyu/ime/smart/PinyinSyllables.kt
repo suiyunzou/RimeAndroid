@@ -4,12 +4,14 @@ package com.liyu.ime.smart
 /**
  * 普通话无调音节的只读表，以及「这串字母能不能整串切成拼音音节」的判定。
  *
- * 两个调用方共用同一张表，避免各自维护一份而逐渐不一致：
+ * 三个调用方共用同一张表，避免各自维护一份而逐渐不一致：
  *
  * * [TailCompletion]：给缺尾的拼音试拼，需要音节全集与切分可达性；
  * * [EnglishWordCandidates]：中文模式下判断 `chatgpt` 这类 ASCII 串**是否根本不成
  *   拼音**，只有不成拼音时才把它当英文词候选（`you`、`nihao`、`zhongguo` 能整串切开，
- *   于是永远不会被英文候选顶掉）。
+ *   于是永远不会被英文候选顶掉）；
+ * * [com.liyu.ime.candidates.CandidatePolicy]：preedit 里拿不到撇号切分时，用
+ *   [minSplitCount] 估输入音节数，给候选可见字符数定上界。
  *
  * 表里带 `zh/ch/sh`、`lü/lv/lve` 等标准拼法；模糊音（z/zh、n/l、en/eng）不参与可达性
  * 判定——判定宁可把一串算成拼音（不给英文候选），也不能把正常拼音误判成英文。
@@ -45,6 +47,9 @@ object PinyinSyllables {
     /** 单个音节的最大长度（`zhuang`，6）。 */
     const val MAX_SYLLABLE_LENGTH = 6
 
+    /** 可切分输入的最大长度（[minSplitCount] 的 DP 预算）。 */
+    const val MAX_INPUT_LENGTH = 64
+
     fun isSyllable(word: String): Boolean = word in SYLLABLES
 
     /**
@@ -53,16 +58,32 @@ object PinyinSyllables {
      * 只做**完整覆盖**判定：遇到过拼音里的「残缺音节」（`chatgpt` 里的 `t`、`github`
      * 里的 `gi`）即返回 `false`。空串与含非 `a-z` 字符的串一律 `false`。
      */
-    fun isSplittable(input: String): Boolean {
-        if (input.isEmpty() || input.length > 64) return false
-        for (ch in input) if (ch !in 'a'..'z') return false
-        val reachable = BooleanArray(input.length + 1)
-        reachable[0] = true
+    fun isSplittable(input: String): Boolean = minSplitCount(input) > 0
+
+    /**
+     * 整串**最少**能切成几个音节；切不开（或含非 `a-z`、超过 [MAX_INPUT_LENGTH]）返回 0。
+     *
+     * 「最少」是引擎自己的口径：librime 音节格给出的 `Analyze(input).prefix[len]` 就是
+     * 覆盖整串的最少音节数（`pinyin_syllables.cc`），所以同一串 `enen` 算 **2**
+     * （`en+en`）而不是 3（`e+ne+en`）——多出来的那一种切法正是过度纠错在用的。
+     *
+     * 调用方是候选长度上界（[com.liyu.ime.candidates.CandidatePolicy.inputSyllables]）：
+     * 一个音节只该对应一个汉字，所以「最少音节数」就是候选可见字符数的安全上界。
+     */
+    fun minSplitCount(input: String): Int {
+        if (input.isEmpty() || input.length > MAX_INPUT_LENGTH) return 0
+        for (ch in input) if (ch !in 'a'..'z') return 0
+        // reachable[i] = 覆盖前 i 个字符所需的最少音节数；0 = 不可达。
+        val reachable = IntArray(input.length + 1)
+        reachable[0] = 0
         for (start in input.indices) {
-            if (!reachable[start]) continue
+            val prefix = reachable[start]
+            if (prefix == 0 && start != 0) continue
             val end = minOf(input.length, start + MAX_SYLLABLE_LENGTH)
             for (next in (start + 1)..end) {
-                if (!reachable[next] && input.substring(start, next) in SYLLABLES) reachable[next] = true
+                if (input.substring(start, next) !in SYLLABLES) continue
+                val candidate = prefix + 1
+                if (reachable[next] == 0 || candidate < reachable[next]) reachable[next] = candidate
             }
         }
         return reachable[input.length]

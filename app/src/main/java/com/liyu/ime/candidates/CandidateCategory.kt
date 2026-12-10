@@ -9,9 +9,10 @@ import com.liyu.ime.smart.CorrectionPresentation
  *
  * The category decides the text color of a row. It never reorders candidates:
  * the engine index ([IndexedCandidate.index]), deduplication, paging and the
- * unrolled list all keep the order the engine returned. The one controlled
- * reordering allowed on the strip lives in [CandidateOrdering] (emoji floor) and
- * only ever exchanges rows; it never changes an engine index.
+ * unrolled list all keep the order the engine returned. The controlled
+ * reorderings allowed on the strip are [CandidateLayering] (L0 → L1 → L2, order
+ * preserved inside each layer), rare-glyph demotion (inside each layer) and
+ * [CandidateOrdering.applyEmojiFloor]; none of them changes an engine index.
  */
 enum class CandidateCategory {
     /** Ordinary dictionary/symbol candidate; uses the theme text color. */

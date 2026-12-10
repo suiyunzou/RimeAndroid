@@ -1,7 +1,8 @@
 # 字符三元模型进入诗人搜索（`liyu_beam_char_grammar`）
 
-> 状态：**在实现中**。2026-11-30 的提交 `0538a44` 让出厂 λ 停在 0.0；2026-12-02 的受控 A/B 否证了「它从未生效」
-> 这一推理，2026-12-03 的提交 `d41ca62` 把 `grammar/delta_weight` 的出厂值改为 **0.9**。
+> 状态：**组件在、出厂 λ = 0**。2026-11-30 的提交 `0538a44` 让出厂 λ 停在 0.0；2026-12-02 的受控 A/B 否证了
+> 「它从未生效」这一推理，2026-12-03 的提交 `d41ca62` 把 `grammar/delta_weight` 的出厂值改为 **0.9**；
+> 2026-12-10 的过度纠错止血轮把出厂值改回 **0**（理由与代价见 §4），组件与 A/B 能力都保留。
 > 本文是现行契约；2026-11-30 回滚取证的 `findings.md` 原在 `docs/reports/longsentence-beam-20261130/evidence/restore-beam/`，已随研究记录删除。
 
 <!-- evidence-header -->
@@ -41,7 +42,14 @@ Query = Query_octagram + λ · Δ(context, word)
 | 同一份代码按出厂 0.0 测 | I1 716/1100、I4 −12pp |
 
 所以 beam 不是残骸：字符模型必须在**搜索内部**参与打分，后置 filter 修不了「正确整句从没进过候选集」。
-现在出厂 λ = 0.9（`app/src/main/assets/shared/wanxiang.schema.yaml` 根 `grammar/delta_weight`），验收仍应在没有任何设备侧补丁的配置下跑；但仓库里**没有**能拦住相反情况的可执行脚本——`accept.ps1` 只以归档文本留存（原 `docs/reports/longsentence-correction-20261128/evidence/acceptance/accept.ps1.txt`，已随研究记录删除；其中 `Assert-ShippingConfig` 在设备侧 custom 覆盖与出厂值不一致时 `exit 3`），`scripts/check-repo-rules.py` 没有对应规则，也没有测试断言这个出厂值，所以这条约束目前只靠人工核对，未覆盖。
+现在出厂 λ = 0（`app/src/main/assets/shared/wanxiang.schema.yaml` 根 `grammar/delta_weight`）：组件仍挂载、
+开关仍在，λ 归零只让 `Poet` 回到 librime 原生的排序。2026-12-10 的候选审计把「λ=0.9 让读错但通顺的解析在
+进菜单之前就赢」和「行 2 插入」一起归为过度纠错，所以止血轮先关掉加分项，等有可测量的判定口径再标定。
+验收仍应在没有任何设备侧补丁的配置下跑；但仓库里**没有**能拦住相反情况的可执行脚本——`accept.ps1` 只以归档文本
+留存（原 `docs/reports/longsentence-correction-20261128/evidence/acceptance/accept.ps1.txt`，已随研究记录删除；
+其中 `Assert-ShippingConfig` 在设备侧 custom 覆盖与出厂值不一致时 `exit 3`），`scripts/accept-device.py` 的
+`FACTORY_OVERRIDES` 还钉着旧的 0.9（本轮按改动边界未同步，属**已知未覆盖**），`scripts/check-repo-rules.py`
+没有对应规则，也没有测试断言这个出厂值，所以这条约束目前只靠人工核对。
 
 ## 3. 落地位置
 
@@ -50,7 +58,7 @@ Query = Query_octagram + λ · Δ(context, word)
 | `liyu_plugin/grammar/beam_char_grammar.{h,cc}` | 复合 grammar：保留 octagram 判定 + 加 λ·Δ |
 | `liyu_plugin/liyu_module.cc` | 注册 `liyu_beam_char_grammar`（该文件 `Register` 共 15 处） |
 | `cmake/LiyuPoetGrammar.cmake` + `cmake/Rime.cmake` | 幂等的 `Poet` name space 注入 |
-| `wanxiang.schema.yaml` | 预设段 `smart_corrector/grammar`；根 `grammar/delta_weight: 0.9` |
+| `wanxiang.schema.yaml` | 预设段 `smart_corrector/grammar`；根 `grammar/delta_weight: 0`（2026-12-10 起；此前 0.9） |
 | `liyu_plugin/filters/char_grammar_filter.cc` | 后置重排（`liyu_char_grammar`）：第 1 位归精确通道、纠错整句只进第 2 位 |
 
 `liyu_beam_char_grammar` 与后置 filter 共用同一份 `char_grammar` 资源（`.cpg`）：beam 里用

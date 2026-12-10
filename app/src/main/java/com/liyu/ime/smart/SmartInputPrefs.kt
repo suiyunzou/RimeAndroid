@@ -124,13 +124,22 @@ class SmartInputPrefs(private val context: Context) {
     /**
      * 整句重排：字符三元模型把纠错通道产出的整句提到可见位置。
      *
-     * **默认开启。** 这个开关此前只存在于 schema（`reset: 0`），`apply()` 从未 set 过它，
-     * 所以真机上它一直是关的——纠错通道明明生成了正确整句（`wozhendexuanggaosinowoxuhuanni`
-     * 实测在 32 条候选的第 10 位），却停在第一页之外，用户看到的第一位永远是
-     * 「我真的需昂高斯嗯哦我虚幻你」。接上之后同一串的正确句子进第 2 位。
+     * **默认关闭（2026-12-10 起）。** 这个开关此前只存在于 schema（`reset: 0`），
+     * `apply()` 从未 set 过它，所以真机上它一直是关的——纠错通道明明生成了正确整句
+     * （`wozhendexuanggaosinowoxuhuanni` 实测在 32 条候选的第 10 位），却停在第一页
+     * 之外。2026-12-03 接上推送时顺手把默认改成 `true`，代价是 `liyu_char_grammar`
+     * 会把纠错整句**固定插到第 2 位**（`char_grammar_filter.cc` 的行 2 槽），于是
+     * 「读错的整句」开始挤掉真正常用的短候选——2026-12-10 的候选审计把它列为
+     * 「纠错被提到前面」的代码级主犯。
+     *
+     * 现在恢复默认关：`SmartLanguageOptions.apply()` 仍然按这个值推送
+     * `char_grammar_rerank`，所以**显式打开过的用户继续按 `true` 走**，只是没动过
+     * 这个开关的人拿到关的出厂状态。原生过滤器在选项关时原地返回菜单
+     * （`if (!context->get_option("char_grammar_rerank") …) return translation;`），
+     * 行 1 不抬、行 2 不插。
      */
     var charGrammarRerank: Boolean
-        get() = prefs.getBoolean("char_grammar_rerank", true)
+        get() = prefs.getBoolean("char_grammar_rerank", false)
         set(value) { prefs.edit().putBoolean("char_grammar_rerank", value).apply() }
     /**
      * 邻键二次裁定：触点落在原键与邻键的共享边界上时，直接发出邻键的字母。

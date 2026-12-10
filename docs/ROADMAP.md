@@ -19,11 +19,13 @@
   两条互补生成路径、第 1 位字面契约、第 2 位插槽 `Row2Eligible`、本地化准入 `IsLocalReading` 的
   定义与判据都在那里，不要另立第二份。
 - **I1–I5 必须同时成立**才算验收通过（只满足 I2 而纠错句抢第 1 位即判失败）。判据、门槛与分组表见该文 §2、§5.2。
-- **出厂 `grammar/delta_weight: 0.9` 是承重值**，落在 `app/src/main/assets/shared/wanxiang.schema.yaml`。
-  它与 `smart_corrector` 的 `max_homophones: 12` / `max_sentences: 4` 是一组绑定的标定点；改 λ 会整体移动菜单，
-  不是可调旋钮（受控 A/B 与出厂 0.0 的实测见该文 §4）。
+- **出厂 `grammar/delta_weight` 与整句槽数是一组标定点**，落在 `app/src/main/assets/shared/wanxiang.schema.yaml`。
+  2026-12-10 止血轮取值：λ = `0`、`smart_corrector/max_homophones: 7` / `max_sentences: 1`、
+  `mixed_caps/max_sentences: 1`（`exact_main/max_sentences: 8` 不动）。改 λ 或槽位会整体移动菜单，
+  不是随手可调的旋钮；0.9 / 12 / 4 那一组的历史实测与取舍见该文 §4。
 - **验收配置不得留在设备侧**：设备 `wanxiang.custom.yaml` 若覆盖成非出厂值，验收脚本会打印原文并 `exit 3`，
-  一条探针都不跑（该文 §4）。
+  一条探针都不跑（该文 §4）。注意该脚本的 `FACTORY_OVERRIDES` 仍钉着止血前的 0.9 / 12，本轮未同步，
+  做设备验收前必须先改这两项。
 - 时延按绝对值判：mean ≤ 35 ms/键、p95 ≤ 90 ms/键（该文 §5.3）。
 
 ### 原生实现边界

@@ -45,14 +45,17 @@ diagnostic: correction.repair-margin
 | :--- | :--- | :--- | :--- |
 | 句子候选上限 | `wanxiang.schema.yaml` `exact_main.max_sentences` | `8` | 引擎每串最多给 8 条整句；`max_sentences` 同时决定 beam 宽度 `max_sentences * 3` |
 | 邻键纠错通道 | `liyu_neighbor_correction`（C++ translator，schema `translators` 已挂载） | `smart_correction`（开） | 一处错键时让音节图接受近似键，产出 `neighbor_correction` 候选；输入 3–80 字符（`kMinInput=3`、`kMaxInput=80`） |
-| 邻键通道候选上限 | `wanxiang.schema.yaml` `smart_corrector.max_sentences` | `4` | 该预设只被邻键通道当子翻译器用，librime 默认 1；只留一条整句时纠错句基本进不了菜单。实测 1→4 得 +10 行，4 以上不再增 |
+| 邻键通道候选上限 | `wanxiang.schema.yaml` `smart_corrector.max_sentences` / `max_homophones` | `1` / `7`（2026-12-10 起） | 该预设只被邻键通道当子翻译器用，librime 默认 1。此前 4 / 12 是为了多挑一条纠错整句，代价是同一串字母的每种合法切分都被拼出来（`enen` 两音节出三字词）；止血轮把枚举量收回 1 / 7，纠错整句仍留一条 |
 | 字符语言模型 | `char-grammar.cpg`（原训练脚本 `scripts/train-char-grammar/`，已删除） | 模型文件可选 | 字符 bigram/trigram 计数，按字打分 |
-| 整句重排 | `liyu_char_grammar`（C++ filter） | `char_grammar_rerank = 0` | 把模型最认可的整句前置 |
+| 整句重排 | `liyu_char_grammar`（C++ filter） | `char_grammar_rerank = 0`（app 默认也推 0） | 把模型最认可的整句前置；关时过滤器原地返回菜单，第 1 位不抬、第 2 位不插 |
 
-字符模型进入搜索（**在实现中**，出厂生效）：`liyu_beam_char_grammar` 复合 grammar 在 `Poet` 的
-beam 里加 `λ · Δ(context, word)`，λ 取 schema 根的 `grammar/delta_weight`，出厂 **0.9**。
-2026-12-02 的受控 A/B 否证了「λ 出厂 0.0、所以从未生效」这一推理，2026-12-03 的提交 `d41ca62` 把出厂值改为 0.9：
-同一 APK 只改 λ（0.0 vs 0.9）会让 2200 条菜单里 2084 条、1100 条首行里 394 条变化。
+字符模型进入搜索（**当前出厂 λ = 0**，组件仍挂载）：`liyu_beam_char_grammar` 复合 grammar 在 `Poet` 的
+beam 里加 `λ · Δ(context, word)`，λ 取 schema 根的 `grammar/delta_weight`，2026-12-10 的止血轮把它从 0.9 改回 **0**。
+这个值不是「它没用」的结论：2026-12-02 的受控 A/B 证明它在 0.9 时是承重的（同一 APK 只改 λ 0.0 vs 0.9，
+2200 条菜单里 2084 条、1100 条首行里 394 条变化），2026-12-03 的提交 `d41ca62` 因此把出厂值定为 0.9。
+0.9 的代价同样明确：字符模型在 `Poet` 的 beam 内部就能把**读错但通顺**的解析顶上去，正确解析在进菜单之前
+就没了——2026-12-10 的候选审计把这一半和「行 2 插入」一起归为过度纠错。止血轮的选择是「维持组件与 A/B
+能力、把 λ 归零」，等过度纠错有了可测量的判定口径再重新标定。
 它要求一处幂等 CMake 注入（`cmake/LiyuPoetGrammar.cmake`，让 `Poet` 按 name space 选 grammar），
 librime 源码树因此与锁定提交相差 `poet.h`/`poet.cc`/`script_translator.cc` 加 `corrector.cc` 的
 `jump_pos` 修复。契约与证据见 [`char-grammar-poet.md`](char-grammar-poet.md)。
@@ -177,7 +180,7 @@ translators 中 `liyu_neighbor_correction` 排在 `liyu_strict_local_repair` 之
   是对的，而这正是后来做的事。加上字符模型进 beam 后，LS-300 可纠子集 44→68（44.44%），
   独立的 600 行水平邻键集召回 55.17%。参数层的证伪结论仍然成立，不要再重复那些实验。
 - 模型没有语义知识，专名与新词只有 unigram 支撑；`context=null` 时不建模跨句。
-- `exact_main.max_sentences: 8` 与 `smart_corrector.max_sentences: 4` 都让整句搜索变宽。
+- `exact_main.max_sentences: 8` 与 `smart_corrector.max_sentences`（2026-12-10 起为 1，此前 4）都让整句搜索变宽。
   时延口径只有一处：按 [`sentence-correction-architecture.md`](sentence-correction-architecture.md)
   §5.3 的绝对判据（mean ≤ 35、p95 ≤ 90 ms/键）判分，2026-12-03 验收读数 29.51 / 68.42 ms/键（n=1100）。
   2026-11-28 的模拟器整串注入 ≈72 ms/键（开邻键通道）vs 26 ms/键（关）是更早的口径，已被那次

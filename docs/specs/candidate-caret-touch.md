@@ -62,23 +62,27 @@ diagnostic: trace.fast-type
 
 ### 2.3 显示层过滤与重排
 
-候选**菜单**顺序仍由翻译器产出顺序决定（I2：唯一的例外是 `liyu_char_grammar` 改写第 1、2 位，本节的显示层规则不参与）；下面三条只作用于**显示列表**（`CandidatePolicy`），不改引擎下标、不去重、不改分页游标：
+候选**菜单**顺序仍由翻译器产出顺序决定（I2：唯一的例外是 `liyu_char_grammar` 改写第 1、2 位，本节的显示层规则不参与）；下面四条只作用于**显示列表**（`CandidatePolicy`），不改引擎下标、不去重、不改分页游标：
 
 | 规则 | 判定 | 默认 | 依据 |
 | --- | --- | --- | --- |
 | 中文隐藏纯拉丁 | 组合处于中文（非 `ascii_mode`、非拉丁方案、输入只含拼音字母/分隔符）时，整条候选只由 ASCII 字母/数字/空格/`'`/`-` 组成且含拉丁字母 → 隐藏 | 开 | 设备实测 `wo` 菜单混入 `woe / won / work / word / world` |
 | 简体隐藏繁体 | 候选含任一「繁→简会变成另一个字」的字形 → 隐藏；`traditionalization` 开时不过滤 | 开 | 实测 `wo` 含 窩臥蝸渦萵撾齷，`qing` 含 請輕慶傾淸；数据 `assets/candidate-policy/t2s.txt`（3203 条，`scripts/gen-candidate-policy-assets.py` 从 OpenCC `TSCharacters` 生成） |
 | 生僻字后置 | 候选的 CJK 字形全部在常用字集合内 = 常用，出现集合外字形 = 生僻；稳定分区，常用在前、两段内部顺序不变 | 开 | 数据 `assets/candidate-policy/common-chars.txt`（3871 字 = GB2312 一级 3755 + `〇` + 词库前 2 万词用字） |
+| 候选长度上界 | 组合处于中文、且能从 preedit 撇号切分或整串最少音节切分算出音节数时，候选可见字符数 > 音节数 × 1 → 隐藏（`enen` 两音节挡掉 3 字的 `额呢恩`） | 开（兜底） | 上游靠切分隐式保证长度，句法模式 / 纠错透传 / 多通道拼接会绕过它，见 D8 |
 
 - **D1 下标语义不变。** 过滤只隐藏行，引擎下标仍是 `collect(start + 序号)`；横条、滑动加载与展开窗共用同一份规则与字形表，避免「横条滤掉、展开窗还在」。
 - **D2 高亮行永不过滤。** 空格会提交的那一行即使命中规则也保留，否则用户按空格提交的是看不见的行。 <!-- verified-by: app/src/test/java/com/liyu/ime/candidates/CandidatePolicyTest.kt#引擎高亮行（空格提交的那一行）永不过滤 -->
 - **D3 空屏兜底。** 整屏被过滤空时退回原列表，候选栏不得变空。 <!-- verified-by: app/src/test/java/com/liyu/ime/candidates/CandidatePolicyTest.kt#整屏候选都被过滤时退回原列表，候选栏不会变空白 -->
 - **D4 资产失败安全。** 两个字形表缺失或解析失败时，依赖它们的规则退化为「不过滤 / 不分区」，纯拉丁判定不依赖资产照常生效；字形表在后台线程加载并进程内只读一次，禁止逐候选调用 OpenCC JNI。
-- **D5 顺序固定。** 过滤 → 生僻分区 → `CandidateOrdering.applyEmojiFloor`。
+- **D5 顺序固定。** 过滤 → 长度上界 → 分层（L0 → L1 → L2，层内保序，见
+  [`candidate-layering.md`](candidate-layering.md)）→ 生僻分区（按层各做一次）→
+  `CandidateOrdering.applyEmojiFloor`。
 - **D6 分页/候选窗常显不在范围。** `popup.PagedCandidatesUi` 的 `index` 是页内下标，加过滤会破坏点选映射；该路径暂不应用本策略。
 - **D7 切换即时生效。** `OptionMessage` 的 `traditionalization` / `ascii_mode` 必须触发一次按当前响应重排（`InputView.DISPLAY_POLICY_OPTIONS`），否则切换后要等下一次按键。
+- **D8 长度上界是兜底，不是主手段。** 原生长度机制由**切分**隐式保证：`script_translator` 的普通路径只按切分查词（逐音节单词 + 整段短语），候选覆盖的音节数天然等于切分音节数，所以同文/Rime 原版不需要任何「字数」判断。三层绕开它：① **句法模式**（`enable_sentence`，`max_sentences`）——librime 的「句子」是覆盖整串的任意词序列，会把同一串字母的每种合法切分都拼出来；② **纠错通道透传**——`liyu_neighbor_correction` 对「改完仍是原串读音」的行不改类型、不写 `⁣local:` 头、不降权（`neighbor_correction_translator.cc`）；③ **多 translator 按块拼接**——各通道词长分布不同，拼完必长短混排。2026-12-10 的止血轮改配置（`smart_corrector` / `mixed_caps` 的 `max_sentences: 1`、`smart_corrector/max_homophones: 7`、`grammar/delta_weight: 0`）压掉枚举量，但不能关句法模式本身（长句纠错与多余音节出自同一路径），所以这里保留一条显示层上界作为下限保证；音节数拿不到（英文直出、混输、9 宫格、单音节回退、切不开的串）时**不拦**，宁可不拦也不误杀。原生过滤器（JNI 跨度 + 重编 `librime_jni.so`，见 `docs/BUILD.md`）落地后把 `CandidatePolicy.LENGTH_BOUND_ENABLED` 改 `false` 即可整条下线。 <!-- verified-by: app/src/test/java/com/liyu/ime/candidates/CandidateLengthBoundTest.kt#enen 两个音节：三字的「额呢恩」被挡，两字的「恩恩」留下，引擎下标不前移 -->
 
-判据：`CandidatePolicyTest`（22 例）+ `CandidateGlyphsTest`（11 例）+ 设备 `PrefixRemainderProbeDeviceTest#displayPolicyFiltersEngineMenu`（真实 `wo` 菜单 64 → 55 行，无纯拉丁、无繁体、生僻行连续落在尾部）。
+判据：`CandidatePolicyTest`（29 例）+ `CandidateLengthBoundTest`（13 例）+ `CandidateLayeringTest`（10 例）+ `CandidateGlyphsTest`（11 例）+ 设备 `PrefixRemainderProbeDeviceTest#displayPolicyFiltersEngineMenu`（真实 `wo` 菜单 64 → 55 行，无纯拉丁、无繁体、生僻行连续落在尾部）。
 
 ## 三、组合与光标契约
 

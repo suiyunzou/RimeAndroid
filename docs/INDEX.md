@@ -36,6 +36,7 @@
 | 长句拼音纠错的架构与验收（两条生成路径、第 2 位契约、本地化准入、五条不变式、三个固定宽度闸门、测量陷阱） | [`specs/sentence-correction-architecture.md`](specs/sentence-correction-architecture.md) |
 | 字符模型进入诗人搜索（`liyu_beam_char_grammar`，出厂 λ=0.9） | [`specs/char-grammar-poet.md`](specs/char-grammar-poet.md) |
 | 候选数量、组合光标、触控时序的契约与门槛 | [`specs/candidate-caret-touch.md`](specs/candidate-caret-touch.md) |
+| 候选分层呈现（L0/L1/L2：层内保序、不改 translator 相对顺序、不发明权重；长度上界兜底） | [`specs/candidate-layering.md`](specs/candidate-layering.md) |
 | Lua 脚本迁移 C++ 原生插件方案 | [`specs/native-cpp-lua-migration.md`](specs/native-cpp-lua-migration.md) |
 | SoA 候选池与零拷贝候选流（三桶 / Last-wins 折叠 / JNI 线格式） | [`specs/candidate-pool-stream.md`](specs/candidate-pool-stream.md) |
 | 数字串记忆补全（数字联想：前缀补全打过/复制过的号码，候选条让位与长按忘记） | [`specs/number-memory.md`](specs/number-memory.md) |
