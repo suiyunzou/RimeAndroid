@@ -32,15 +32,15 @@
     {
       "abi": "arm64-v8a",
       "path": "app/prebuilt/arm64-v8a/librime_jni.so",
-      "size": 6975872,
-      "sha256": "39f4d601799beb44e943eedd42343dab713103220311eb4ab818f13ac62721ad",
+      "size": 6985440,
+      "sha256": "140924a9cbf70dd565a57173a50afa042e6154423c6932cef11a795faab5d667",
       "jniExports": 55
     },
     {
       "abi": "x86_64",
       "path": "app/prebuilt/x86_64/librime_jni.so",
-      "size": 7037968,
-      "sha256": "352ac0de55063941bc6034c0e9468e365f4a461c9fdd967b3d108b98f4599481",
+      "size": 7047664,
+      "sha256": "00f06bc5c30f2ba0ed104b050ae6d9bee19461e0c87a1d3ab952d7f443911385",
       "jniExports": 55
     }
   ],
@@ -49,7 +49,7 @@
     "registeredFrom": "app/src/main/jni/librime_jni/rime_jni.cc:declare_librime_module_dependencies()",
     "sources": "app/src/main/jni/librime_jni/liyu_plugin/",
     "components": [
-      "filters: liyu_emoji_gate, liyu_correction_evidence, liyu_correction_ranker, liyu_correction_context, liyu_char_grammar",
+      "filters: liyu_emoji_gate, liyu_correction_evidence, liyu_correction_ranker, liyu_correction_context, liyu_char_grammar, liyu_correction_marker",
       "grammars: liyu_beam_char_grammar",
       "translators: liyu_strict_local_repair, liyu_mixed_caps_translator, liyu_local_dictionary, liyu_local_rules, liyu_neighbor_correction, liyu_number_memory",
       "processors: liyu_pinyin_batch, liyu_mixed_caps_processor, liyu_number_memory_processor, liyu_local_rules_processor",
@@ -59,6 +59,6 @@
       "liyu_plugin/core/ranker_model_data.h (scripts/compile_ranker_model.py)",
       "liyu_plugin/filters/emoji_gate_data.h (scripts/compile_emoji_gate.py)"
     ],
-    "note": "The module replaces the shipped Lua pipeline in wanxiang.schema.yaml. librime-lua stays registered so user-authored custom.yaml scripts keep working. Candidate ordering runs on core/candidate_pool + core/linear_scorer; the bulk candidate list crosses JNI once as a direct ByteBuffer (rime_jni/candidate_stream). 2026-12-08: liyu_local_rules (translator + processor + segmentor) serves the user's clean_local_rules.tsv shortcuts and clean_email_domains.txt suffixes, so `@` reaches the composition; liyu_local_dictionary also scans smart_packs/*.tsv (the three shipped packs) next to smart_imported.tsv; UserDictManager gained removeUserDict for the 自动学习 clear action. 2026-12-10: rebuilt both ABIs so a correction candidate carries the app protocol in Candidate::comment() (`⁣local:correction|<typed>|<reading>`). liyu_strict_local_repair used to ship the bare spelling, so its repaired rows looked like dictionary words to candidate layering; liyu_neighbor_correction now builds the same marker through the shared helper (byte-identical output). The candidate spelling stays the third field, which is what ExtractSpelling, char_grammar_filter::ReadingLetters and the ranker already read. Candidate order, count, weight and visibility are unchanged."
+    "note": "The module replaces the shipped Lua pipeline in wanxiang.schema.yaml. librime-lua stays registered so user-authored custom.yaml scripts keep working. Candidate ordering runs on core/candidate_pool + core/linear_scorer; the bulk candidate list crosses JNI once as a direct ByteBuffer (rime_jni/candidate_stream). 2026-12-08: liyu_local_rules (translator + processor + segmentor) serves the user's clean_local_rules.tsv shortcuts and clean_email_domains.txt suffixes, so `@` reaches the composition; liyu_local_dictionary also scans smart_packs/*.tsv (the three shipped packs) next to smart_imported.tsv; UserDictManager gained removeUserDict for the 自动学习 clear action. 2026-12-10: rebuilt both ABIs so a correction candidate carries the app protocol in Candidate::comment() (`⁣local:correction|<typed>|<reading>`). liyu_strict_local_repair used to ship the bare spelling, so its repaired rows looked like dictionary words to candidate layering; liyu_neighbor_correction now builds the same marker through the shared helper (byte-identical output). The candidate spelling stays the third field, which is what ExtractSpelling, char_grammar_filter::ReadingLetters and the ranker already read. Candidate order, count, weight and visibility are unchanged. 2026-12-10 (second build the same day): the protocol header is now also written for the rows that are produced *without* one. `liyu_correction_marker` is mounted last in `wanxiang.schema.yaml`'s `engine/filters`, after every filter that reads the bare spelling, and it only ever rewrites `Candidate::comment()` of a full-span row whose own reading covers the whole typed input, differs from the typed letters and passes `IsCorrectionReading`; a row with no reading (emoji rows carry an empty comment by design), with a non-spelling comment, or whose reading is the typed keys keeps its comment byte for byte, and a row that already carries a header is never marked twice. It wraps the translation instead of draining it, so the candidate count, order, weight and visibility stay identical; `ExtractSpelling`, `char_grammar_filter`'s ReadingLetters, the evidence record and the app's `CorrectionPresentation.parse` / `CandidateSourceClassifier` read the same letters as before the prefix existed. Both ABIs rebuilt."
   }
 }
