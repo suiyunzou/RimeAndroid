@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.liyu.ime.smart
 
+import kotlin.math.roundToInt
+
 /**
  * 26 键符号页（`123` / 九宫格「符号」键打开）的键位与页面定义。
  *
@@ -157,6 +159,30 @@ object SymbolPadSpec {
      * 右端允许裁切（微信截图里 `Ω` 就是被裁的）。
      */
     const val BAR_CELL_DP = 94f / 3f
+
+    /**
+     * 底栏字色的混色比例：把**主题墨色**按这个比例混进**主题底色**，得到微信底栏那种浅灰。
+     *
+     * 微信实测底栏笔画色约 `#606166`；本机主题的墨色 `#1E1E1E` 与键盘底色 `#D1D3D9` 之间，
+     * 这个位置是 37.5%（实机量到 `#616264`，三个通道与微信各项差 ≤ 2）。这里不写死
+     * `#606166`：深色主题按同一比例混出来是深灰，仍然比内容区浅一档，两档关系不会因为换
+     * 主题而失效。
+     */
+    const val BAR_INK_BLEND = 0.375f
+
+    /**
+     * 底栏字形颜色：从 [ink] 向 [backdrop] 混 [BAR_INK_BLEND]。
+     *
+     * 纯整数运算，不依赖 `androidx.core` 的 `ColorUtils`，可以在 JVM 单测里直接断言颜色。
+     */
+    fun barInk(ink: Int, backdrop: Int): Int {
+        fun channel(shift: Int): Int {
+            val from = (ink shr shift) and 0xFF
+            val to = (backdrop shr shift) and 0xFF
+            return (from + (to - from) * BAR_INK_BLEND).roundToInt().coerceIn(0, 255)
+        }
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
 
     /**
      * HOME 底行：← / 😊 / 12/34 / 空格 / 换行。

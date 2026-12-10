@@ -4,6 +4,7 @@ package com.liyu.ime.smart
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.SystemClock
@@ -25,10 +26,17 @@ import kotlin.math.abs
  *  - DETAIL 三行符号 + 一条固定格距、可横向滚动的分类栏，选中多屏分类时该格就地展开成
  *    屏位胶囊并把右侧分类右推（微信 4.0.1 的形态）。
  *
- * 两档字重是硬约束（用户特别提过「不要同一面板有的粗有的细」）：
- *  - 内容键帽：一律 [SYMBOL_SP]，近黑 [key_text_color]（`123`、`⌫` 也是这一档）；
- *  - 底栏图标：一律 [ICON_SP]（更大）配 `off_key_text_color`（更浅），两行小图标每行
- *    [ICON_STACK_SP]；不加粗、不做 faux-bold。
+ * 两档字重是硬约束（用户特别提过「不要同一面板有的粗有的细」），两档的**尺寸口径是墨迹**
+ * 而不是字号（微信 4.0.1 的底栏图标是手绘图标，不是同一号字，所以 `中 32×38`、`ǎ 21×39`、
+ * `Ω 25×37` 的墨迹高几乎一样）：
+ *  - 内容键帽：一档字号 [DETAIL_SYMBOL_SP] + 一档统一描边 [DETAIL_STROKE_DP]，近黑
+ *    [key_text_color]，整行全高墨迹 34 px（`123`、`⌫` 也是这一档，微信这一档就是「小而粗、
+ *    近黑」）；
+ *  - 底栏图标：一律按**墨迹高** [ICON_INK_DP] 归一（大而细），颜色是把主题墨色混进主题底色
+ *    得到的浅灰 [SymbolPadSpec.BAR_INK_BLEND]；两行小图标整簇墨迹 [STACK_INK_DP]、行距
+ *    [STACK_LINE_PITCH_DP]（每行 = 整簇 − 行距）；不加粗、不做 faux-bold。
+ *
+ * 归一按墨迹高、不按字宽：宽字形（`中` / `あ`）不会被压窄，窄字形（`ǎ`）也不会被拉高。
  *
  * 输入全部复用既有通道：字符走 `text:` 智能提交，删除走 `KEYCODE_DEL`，空格/回车走各自
  * 键码，长按回车换行走 `line_break`。
@@ -369,12 +377,35 @@ class SymbolPadView(context: Context) : View(context) {
 
     companion object {
         /**
-         * 内容键帽的字号（唯一一档）。
+         * HOME 混合页内容键帽的字号（DETAIL 不用这一档，见 [DETAIL_SYMBOL_SP]）。
          *
-         * 参考图键帽 ink 34 px（密度 3 时约 11.3 dp），19 sp 在实机上量到同档；数字、符号、
-         * `123`、`⌫` 全部用这一档，颜色也统一 `key_text_color`。
+         * 数字、符号、`123`、`⌫` 全部用这一档，颜色也统一 `key_text_color`。微信 4.0.1 详细
+         * 符号页那一档实测墨迹 34 px（约 11.3 dp），比这一档小得多——所以两页的字号不同：
+         * HOME 保持原样，DETAIL 另起一档。
          */
         const val SYMBOL_SP = 19f
+
+        /**
+         * DETAIL 详细符号页内容键帽的唯一一档字号。
+         *
+         * 微信 4.0.1 内容区一行的**全高墨迹**（`【` `】` `|` 这类顶满字身的标点）实测 34 px、
+         * 笔画 5–6 px：这一档是「小而粗、近黑」。19 sp 时 `【` 的几何墨迹 53 px，偏大 19 px；
+         * 目标几何墨迹 = 34 − [DETAIL_STROKE_DP] 的描边（上下各 1 px），按 53 / 32 折回取
+         * 11.5 sp（11.5 × 3 = 34.5 px 字身）。
+         *
+         * 这一档**不按墨迹归一**：内容区的标点本来就有高有矮（`，` 天生比 `【` 小），
+         * 微信也是同一号字，归一反而会把逗号吹成方块。
+         */
+        const val DETAIL_SYMBOL_SP = 11.5f
+
+        /**
+         * DETAIL 内容字形的描边宽度（dp，2 px）。
+         *
+         * 本机的 CJK 回退字体在 34 px 字身下笔画只有约 3 px，而微信那一档是 5–6 px；
+         * `Typeface.DEFAULT_BOLD` 对回退字体不生效（量过仍是 3 px），所以用统一描边把笔画
+         * 加粗到 5 px。整面板一个值，不会有的粗有的细。
+         */
+        const val DETAIL_STROKE_DP = 2f / 3f
 
         /** HOME 数字键的主字号；DETAIL 不用这一档。 */
         const val LABEL_SP = 20f
@@ -395,21 +426,43 @@ class SymbolPadView(context: Context) : View(context) {
         const val BACK_ARROW_DP = 12f
 
         /**
-         * 底栏分类图标的字号（第二档，也是唯一一档底栏字形）。
+         * 底栏单行分类图标的**墨迹高度**（dp）：微信实测 `中` 38、`英` 37、`ǎ` 39、`あ` 36、
+         * `Ω` 37 px，取 38 px（12.67 dp）。
          *
-         * 微信底栏单行图标比键帽字形大 3–6 px、笔画更细、颜色更浅；这里用「大一号 + 灰」近似，
-         * 不加粗。两行小图标每行 [ICON_STACK_SP]。
+         * 底栏是第二档「大而细、浅灰」：按墨迹高归一，不是按字号——同一个字号下 `中` 的墨迹
+         * 是 `Ω` 的 1.3 倍，照字号给就会有的高有的矮。
          */
-        const val ICON_SP = 21f
+        const val ICON_INK_DP = 38f / 3f
 
-        /** 底栏两行小图标（`+ =\n× ÷`、`{ }\n《 》` 等）每行的字号。 */
-        const val ICON_STACK_SP = 9.5f
+        /**
+         * 底栏两行小图标（`{ }`/`《 》`、`$ ¥`/`£ €`、`+ =`/`× ÷`、`一 二`/`三 四`）的
+         * **两行之间**的基线行距（dp）：微信实测整簇 38–42 px、每行墨迹约 17 px，
+         * 39 − 17 = 22 px（7.33 dp）。
+         */
+        const val STACK_LINE_PITCH_DP = 22f / 3f
 
-        /** 底栏「最近使用」的线稿时钟直径。 */
-        const val CLOCK_DP = 16f
+        /**
+         * 底栏两行小图标的**整簇墨迹高度**（dp）：微信实测 38–42 px。
+         *
+         * 取的是**几何**墨迹（41 px）：底栏是浅灰细笔画，抗锯齿把最外一圈冲淡，截图上按
+         * 阈值量到的是 38–40 px（与微信同档）；行距 22 px 时每行墨迹 = 41 − 22 = 19 px，
+         * 截图上量到 16–17 px。
+         */
+        const val STACK_INK_DP = 41f / 3f
 
-        /** 底栏返回箭头的宽度。 */
-        const val BAR_BACK_DP = 15f
+        /** 底栏「最近使用」的线稿时钟直径（dp）：微信实测 44 × 44 px。 */
+        const val CLOCK_DP = 44f / 3f
+
+        /**
+         * 底栏返回箭头的**标称**宽度（dp）。
+         *
+         * [ReferenceBackIcon] 以 40 unit 为标称宽、笔画 0.125 宽度，实际墨迹 = 标称 + 笔画，
+         * 所以 36 px 折出 40.5 × 26 px 的线稿，与 44 px 的时钟同档（原来 45 px 折出 51 × 32）。
+         */
+        const val BAR_BACK_DP = 12f
+
+        /** 底栏选中态圆底直径（dp）：微信实测 76–80 px，取 78 px。 */
+        const val PLATE_DP = 26f
 
         /** 空态提示的字号。 */
         const val HINT_SP = 15f
@@ -445,6 +498,15 @@ class SymbolPadView(context: Context) : View(context) {
  */
 internal object SymbolPadPainter {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** [inkOf] 复用的墨迹盒：每次量完立刻读，不要跨调用持有。 */
+    private val inkRect = Rect()
+
+    /** 探针字号：墨迹随字号线性变化，量一次探针就能解出目标墨迹高对应的字号。 */
+    private const val PROBE_SIZE = 100f
+
+    /** 内容字形与键帽边缘之间至少留出的宽度（dp），与九宫格 `drawCentered` 同一口径。 */
+    private const val LABEL_INSET_DP = 8f
 
     fun draw(
         canvas: Canvas,
@@ -493,12 +555,13 @@ internal object SymbolPadPainter {
             pressed = pressed,
             barScroll = barScroll,
             ink = ink,
-            controlInk = controlInk,
+            // 底栏是第二档「浅灰」：主题墨色混进主题底色，不是写死 #606166，也不读
+            // off_key_text_color（主题给的那支在本机近乎黑，和微信差着一档）。
+            controlInk = SymbolPadSpec.barInk(ink, backdropColor),
             pressedColor = pressedColor,
             plateColor = ColorUtils.blendARGB(backdropColor, ink, SymbolPadView.PLATE_BLEND),
             pillColor = ColorUtils.blendARGB(backdropColor, ink, SymbolPadView.PILL_BLEND),
             density = density,
-            scaledDensity = scaledDensity,
         )
         if (page.emptyHint.isNotEmpty()) {
             paint.style = Paint.Style.FILL
@@ -605,9 +668,19 @@ internal object SymbolPadPainter {
             )
             return
         }
+        if (detail) {
+            drawDetailLabel(
+                canvas = canvas,
+                label = label,
+                box = visual,
+                sizeSp = SymbolPadView.DETAIL_SYMBOL_SP,
+                color = textColor,
+                density = density,
+                scaledDensity = scaledDensity,
+            )
+            return
+        }
         val sizeSp = when {
-            // 两档硬约束：DETAIL 的一切内容键都是同一档。
-            detail -> SymbolPadView.SYMBOL_SP
             key.kind == SymbolPadKind.SPACE -> SymbolPadView.COMPACT_SP + 2f
             key.kind == SymbolPadKind.DELETE -> SymbolPadView.SYMBOL_SP
             key.kind != SymbolPadKind.COMMIT -> SymbolPadView.FUNCTION_SP
@@ -627,10 +700,55 @@ internal object SymbolPadPainter {
     }
 
     /**
+     * DETAIL 内容键上的字形：一档字号 + 一档笔画。
+     *
+     * 微信这一档是**小而粗、近黑**：墨迹 34 px 配 5–6 px 笔画，而本机的 CJK 回退字体在
+     * 34.5 px 字身下的笔画只有 3 px（`Typeface.DEFAULT_BOLD` 对回退字体不生效，`【` 仍是 3 px）。
+     * 所以这里用 [SymbolPadView.DETAIL_STROKE_DP] 的描边把笔画**统一**加粗 2 px：整面板所有
+     * 内容字形一起变粗，不会出现「这个粗那个细」；底栏那一档不加，两档因此分明。
+     *
+     * 放不下时按宽度等比回缩（`LABEL_INSET_DP` 与九宫格同一口径），绝不溢出键外、不拉宽。
+     */
+    private fun drawDetailLabel(
+        canvas: Canvas,
+        label: String,
+        box: RectF,
+        sizeSp: Float,
+        color: Int,
+        density: Float,
+        scaledDensity: Float,
+    ) {
+        paint.color = color
+        paint.typeface = Typeface.DEFAULT
+        paint.textAlign = Paint.Align.CENTER
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeWidth = SymbolPadView.DETAIL_STROKE_DP * density
+        paint.style = Paint.Style.FILL_AND_STROKE
+        var size = sizeSp * scaledDensity
+        paint.textSize = size
+        val available = box.width() - LABEL_INSET_DP * density
+        if (available > 0f) {
+            val measured = paint.measureText(label)
+            if (measured > available) {
+                size *= available / measured
+                paint.textSize = size
+            }
+        }
+        canvas.drawText(
+            label,
+            box.centerX(),
+            box.centerY() - (paint.ascent() + paint.descent()) / 2f,
+            paint,
+        )
+        paint.style = Paint.Style.FILL
+    }
+
+    /**
      * 底部分类栏：字形 + 选中圆底，选中的多屏分类就地展开成胶囊。
      *
-     * 未选中的图标用 `off_key_text_color`（更浅、配合更大的字号形成第二档），选中的用主墨色
-     * 并加一层淡圆底；胶囊里的当前屏近黑、其余屏灰。
+     * 未选中的图标一律用「二档浅灰」（[SymbolPadSpec.barInk]：主题墨色混进主题底色），尺寸
+     * 按墨迹高归一；选中的用主墨色并加一层淡圆底（直径 [SymbolPadView.PLATE_DP]）；
+     * 胶囊里的当前屏近黑、其余屏浅灰。
      */
     private fun drawCategoryBar(
         canvas: Canvas,
@@ -644,7 +762,6 @@ internal object SymbolPadPainter {
         plateColor: Int,
         pillColor: Int,
         density: Float,
-        scaledDensity: Float,
     ) {
         val layout = geometry.barLayout(page, barScroll)
         val pill = layout.pill
@@ -678,7 +795,12 @@ internal object SymbolPadPainter {
                 canvas.drawCircle(
                     box.centerX,
                     box.centerY,
-                    minOf(box.width * .43f, box.height * .34f),
+                    // 微信实测 76–80 px；给一个固定直径，别跟着格的宽高比漂。
+                    minOf(
+                        SymbolPadView.PLATE_DP * density / 2f,
+                        box.width * .45f,
+                        box.height * .45f,
+                    ),
                     paint,
                 )
             }
@@ -712,8 +834,7 @@ internal object SymbolPadPainter {
                     label = item.key.label,
                     box = box,
                     color = color,
-                    scaledDensity = scaledDensity,
-                    sizeSp = SymbolPadView.ICON_SP,
+                    density = density,
                 )
             }
         }
@@ -722,40 +843,78 @@ internal object SymbolPadPainter {
     /**
      * 画一个分类字形：单行直接居中，`\n` 分成两行（微信那套 2×2 小图标）。
      *
-     * 两行图标每行用 [SymbolPadView.ICON_STACK_SP]，两行合起来的高度与单行字形相当。
-     * 行内空格保留：`+ =` 与 `+  =` 的间距是图标的一部分。
+     * 尺寸口径是**墨迹**不是字号：单行归一到一个字形的墨迹高 [SymbolPadView.ICON_INK_DP]
+     * （所以 `中`、`ǎ`、`Ω` 的墨迹高一样，不会有的高有的矮）；两行图标整簇归一到
+     * [SymbolPadView.STACK_INK_DP]、行距 [SymbolPadView.STACK_LINE_PITCH_DP]，两行共用
+     * 一个字号——**同一簇里不会一行粗一行细**。宽度只做等比回缩（放不下才缩），绝不拉宽。
      */
     private fun drawGlyph(
         canvas: Canvas,
         label: String,
         box: NumberPadBox,
         color: Int,
-        scaledDensity: Float,
-        sizeSp: Float,
+        density: Float,
     ) {
         paint.style = Paint.Style.FILL
         paint.color = color
         paint.typeface = Typeface.DEFAULT
         paint.textAlign = Paint.Align.CENTER
         val lines = label.split('\n')
-        var size = (if (lines.size > 1) SymbolPadView.ICON_STACK_SP else sizeSp) * scaledDensity
-        paint.textSize = size
-        val widest = lines.maxOf { paint.measureText(it) }
         val available = box.width * .86f
-        if (widest > available && widest > 0f) {
-            size *= available / widest
-            paint.textSize = size
-        }
-        val baseline = (paint.ascent() + paint.descent()) / 2f
         if (lines.size <= 1) {
-            canvas.drawText(label, box.centerX, box.centerY - baseline, paint)
+            var size = singleLineSize(label, SymbolPadView.ICON_INK_DP * density)
+            paint.textSize = size
+            val widest = paint.measureText(label)
+            if (widest > available && widest > 0f) size *= available / widest
+            val ink = inkOf(label, size)
+            canvas.drawText(label, box.centerX, box.centerY - (ink.top + ink.bottom) / 2f, paint)
             return
         }
-        val linePitch = size * 1.05f
-        val firstBaseline = box.centerY - linePitch * (lines.size - 1) / 2f
-        lines.forEachIndexed { index, line ->
-            canvas.drawText(line, box.centerX, firstBaseline + index * linePitch - baseline, paint)
+        val pitch = SymbolPadView.STACK_LINE_PITCH_DP * density
+        var size = stackSize(lines, pitch, SymbolPadView.STACK_INK_DP * density)
+        paint.textSize = size
+        val widest = lines.maxOf { paint.measureText(it) }
+        if (widest > available && widest > 0f) size *= available / widest
+        var ascent = 0f
+        var descent = 0f
+        lines.forEach { line ->
+            val ink = inkOf(line, size)
+            ascent = maxOf(ascent, -ink.top.toFloat())
+            descent = maxOf(descent, ink.bottom.toFloat())
         }
+        // 把两行墨迹的上下界居中：上行顶到 `first − ascent`，下行底到 `first + 行距 + descent`。
+        val first = box.centerY - (pitch + descent - ascent) / 2f
+        lines.forEachIndexed { index, line ->
+            canvas.drawText(line, box.centerX, first + index * pitch, paint)
+        }
+    }
+
+    /** 量一行字形在 [size] 字号下的墨迹盒（int px）；返回值是共享的，读完马上用。 */
+    private fun inkOf(label: String, size: Float): Rect {
+        paint.textSize = size
+        paint.getTextBounds(label, 0, label.length, inkRect)
+        return inkRect
+    }
+
+    /** 单行字号：把这一行字形的墨迹高缩到 [targetInk]（px）。 */
+    private fun singleLineSize(label: String, targetInk: Float): Float {
+        val ink = inkOf(label, PROBE_SIZE)
+        val height = ink.height()
+        return if (height <= 0) PROBE_SIZE else PROBE_SIZE * targetInk / height
+    }
+
+    /** 两行图标共用的字号：整簇墨迹（上行 ascent + [pitch] + 下行 descent）缩到 [targetInk]。 */
+    private fun stackSize(lines: List<String>, pitch: Float, targetInk: Float): Float {
+        var ascent = 0f
+        var descent = 0f
+        lines.forEach { line ->
+            val ink = inkOf(line, PROBE_SIZE)
+            ascent = maxOf(ascent, -ink.top.toFloat())
+            descent = maxOf(descent, ink.bottom.toFloat())
+        }
+        val unit = (ascent + descent) / PROBE_SIZE
+        val room = targetInk - pitch
+        return if (unit <= 0f || room <= 0f) PROBE_SIZE else room / unit
     }
 
     /** 线稿时钟：外圈 + 时针（12 点）与分针（3 点），不依赖系统 emoji 字体。 */
