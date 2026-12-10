@@ -424,18 +424,33 @@ smart_corrector:
   # because the surviving spread is decided by the word graph, not by how many
   # slots are requested.
   #
-  # Back to 1 (2026-12-10). A sentence in librime is any word sequence covering
-  # the whole input, so asking for 4 of them does not only add typo repairs: it
+  # Back to 4, and shipped at 4 (2026-12-10, second round). It had been pinned to
+  # 1 earlier that day: a "sentence" in librime is any word sequence covering the
+  # whole input, so asking for 4 does not only add typo repairs, it also
   # enumerates the *re-segmentations* of the same letters, and the rows whose
   # spelling folds back to the typed input pass this channel through unmodified
   # (`neighbor_correction_translator.cc`'s else branch keeps the child's weight
   # and adds no `⁣local:` header). `enen` therefore came back with three-character
-  # rows for a two-syllable input. One slot keeps the candidate that made the
-  # channel worth mounting (the single best repair) and drops the enumeration;
-  # the price is measured, not guessed: 34/153 instead of 44/153 on the reachable
-  # typo subset (the 1 -> 4 gain above), i.e. about ten targets whose repaired
-  # reading was not the top parse lose their row from this channel.
-  max_sentences: 1
+  # rows for a two-syllable input.
+  #
+  # Both halves of that are now handled below the engine, so the enumeration no
+  # longer costs a visible first row:
+  #   1. `CandidatePolicy.MAX_VISIBLE_CHARS_PER_SYLLABLE` drops any candidate
+  #      with more visible characters than the input has syllables
+  #      (`enen` = 2 syllables, so `额呢恩` never enters the display list);
+  #   2. `CandidateLayering` sinks every *partial-span* row behind the full-span
+  #      ones, so a re-segmentation that covers the whole input keeps its place
+  #      and a single-character row for one syllable of three (`shurfa` ->
+  #      `数/书/术`) can no longer push the full-span repair down.
+  #
+  # Staying at 1 has a measured price, not a guessed one: 34/153 instead of
+  # 44/153 on the reachable typo subset (the 1 -> 4 gain above), i.e. about ten
+  # targets whose repaired reading was not the top parse lose their row from this
+  # channel — for long inputs that is the whole repaired sentence, which is why
+  # `nikibulihai` offered no `你厉不厉害`. Device check before trusting this:
+  # `enen` must still show no three-character row. If one comes back, the display
+  # bound is not covering this path and this value has to return to 1.
+  max_sentences: 4
   # librime defaults this to 1. The repair channel is the only place where a wide
   # homophone net is worth paying for: it gives the character-trigram beam the
   # characters it needs to propose a corrected sentence (12 took the reachable

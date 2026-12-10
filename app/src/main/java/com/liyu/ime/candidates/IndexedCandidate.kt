@@ -41,6 +41,12 @@ data class IndexedCandidate(
      * 默认 [CandidateLayer.EXACT] 表示「没有纠错信号，按完全匹配对待」。
      */
     val layer: CandidateLayer = CandidateLayer.EXACT,
+    /**
+     * 候选覆盖的音节跨度（见 [CandidateLayering]）。比 [layer] 更外层：整跨度的行全部
+     * 排在部分跨度的行之前。默认 [CandidateSpan.FULL]，即「拿不到拼写就不判」，所以
+     * 手工构造的行（合成行、测试夹具）行为与引入跨度之前一样。
+     */
+    val span: CandidateSpan = CandidateSpan.FULL,
 ) {
     val isSynthetic: Boolean get() = directCommit != null
 
