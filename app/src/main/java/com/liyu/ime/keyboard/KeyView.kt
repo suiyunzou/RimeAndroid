@@ -27,6 +27,7 @@ import com.liyu.ime.popup.PopupDelegate
 import com.liyu.ime.smart.FlickDirection
 import com.liyu.ime.smart.KeyBadgePolicy
 import com.liyu.ime.smart.KeyBindingLabels
+import com.liyu.ime.smart.KeycapMark
 import com.liyu.ime.smart.OfflinePrivacyPolicy
 import com.liyu.util.sp
 import splitties.dimensions.dp
@@ -160,7 +161,9 @@ class KeyView(
                 custom?.startsWith("text:") == true -> custom.removePrefix("text:").take(5)
                 custom != null -> KeyBindingLabels.corner(custom)
                 code == KeyEvent.KEYCODE_SHIFT_LEFT || code == KeyEvent.KEYCODE_SHIFT_RIGHT -> "EN"
-                else -> key.symbolLabel.trim().takeIf { it.isNotEmpty() }
+                // 没有自定义绑定时，气泡也要预告这次拨动真正上屏的字，而不是主题的角标字段。
+                else -> KeycapMark.resolve(null, flickCommitText(up), key.symbolLabel)
+                    .trim().takeIf { it.isNotEmpty() }
             }
         }
         invalidate()
@@ -543,6 +546,18 @@ class KeyView(
         }
     }
 
+    /**
+     * 这次拨动真正会提交的文字，键面角标与拨动气泡据此取值（见 [KeycapMark]）。
+     *
+     * 与 [smartFlick] 同一条解析：先取该方向的映射，上拨没有映射时沿用下拨；只有带文本
+     * `commit` 的动作才算有字可提交。切中英、剪切、粘贴这类动作返回 null，角标继续用主题符号。
+     */
+    private fun flickCommitText(up: Boolean): String? = KeycapMark.flickCommitText(
+        direction = if (up) FlickDirection.UP else FlickDirection.DOWN,
+        upAction = key.keyActions[KeyBehavior.SWIPE_UP]?.commit,
+        downAction = key.keyActions[KeyBehavior.SWIPE_DOWN]?.commit,
+    )
+
     private fun processKeyAction(
         action: KeyAction,
         behavior: KeyBehavior,
@@ -769,7 +784,15 @@ class KeyView(
         if (ViewCompat.getStateDescription(this) != stateHint) {
             ViewCompat.setStateDescription(this, stateHint)
         }
-        var defaultSymbol = key.symbolLabel
+        // 角标与提交同源（KeycapMark）：没有自定义绑定时画这次拨动**真正会提交的文字**，
+        // 只有那条拨动本来就不提交字符（Shift 拨 Mode_switch 切中英）时才回退主题的
+        // label_symbol。旧实现直接取 label_symbol，于是主题把 label_symbol 写成半角、
+        // 拨动 commit 写成全角时，键面画 `/`、按下去上屏 `、`——显示与设置不一致。
+        var defaultSymbol = KeycapMark.resolve(
+            binding = binding,
+            committedText = if (showFlick) flickCommitText(direction == FlickDirection.UP) else null,
+            themeMark = key.symbolLabel,
+        )
         // The theme pins "EN" to the shift cap. Case it by state instead:
         // lowercase while typing Chinese unshifted, uppercase once shifted
         // (or already in English mode), matching Apple's shift key.
