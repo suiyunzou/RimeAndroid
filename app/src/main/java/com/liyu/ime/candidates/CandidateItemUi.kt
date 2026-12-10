@@ -77,6 +77,30 @@ class CandidateItemUi(
         }
     private val commentSize = theme.style.commentTextSize
 
+    /**
+     * 正文格实际高度（px）：横屏整行候选行的白胶囊会把它改成 29.5 dp。
+     *
+     * 与 [commentVisible] 一起决定 [itemHeightPx]。
+     */
+    private var textRowHeightPx: Int = 0
+
+    /** 当前这一枚是否真的画出了注释；注释被隐藏/为空时为 false。 */
+    var commentVisible: Boolean = false
+        private set
+
+    /**
+     * 这一枚候选真正需要的高度（px）：正文格 + **只在实际画出注释时**多出的注释带。
+     *
+     * 展开候选窗用它给 Flexbox 条目定高（[com.liyu.ime.candidates.unrolled.window.FlexboxUnrolledCandidateWindow]）：
+     * 没有注释的候选不再留出注释那一行，行与行之间就不会出现一条与内容无关的空白。
+     */
+    val itemHeightPx: Int
+        get() = CandidateRowHeight.itemHeightPx(
+            textRowPx = textRowHeightPx.takeIf { it > 0 } ?: ctx.dp(candidateItemHeightDp),
+            commentPx = ctx.dp(theme.style.commentHeight),
+            commentDrawn = commentVisible,
+        )
+
     // Read at use time so a scheme switch re-binds rows with the new colors.
     private val textColor: Int get() = scope.colors.candidateTextColor
     private val commentColor: Int get() = scope.colors.commentTextColor
@@ -245,6 +269,7 @@ class CandidateItemUi(
         if (pillRow) {
             content.updateLayoutParams { height = rowHeightPx }
         }
+        textRowHeightPx = rowHeightPx
         // 每枚候选的最小宽度也按系数缩：adapter 给的固定 40 dp 下限会吃掉半个词的位置。
         touchRoot.minimumWidth = ctx.dp((MIN_ITEM_WIDTH_DP * shapeScale).roundToInt().coerceAtLeast(16))
         text.typeface = Typeface.create(theme.fonts.candidate, if (displayPrefs.candidateBold) Typeface.BOLD else Typeface.NORMAL)
@@ -299,7 +324,8 @@ class CandidateItemUi(
         // 撑到半个面板宽，隐藏后同屏能多放两枚完整候选，也不会出现半枚字被裁掉。
         val hideComment = pillRow || shapeScale < COMPACT_COMMENT_SCALE
         if (hideComment) comment.text = ""
-        comment.isVisible = !hideComment && commentText.isNotEmpty()
+        commentVisible = !hideComment && commentText.isNotEmpty()
+        comment.isVisible = commentVisible
     }
 
     private companion object {
