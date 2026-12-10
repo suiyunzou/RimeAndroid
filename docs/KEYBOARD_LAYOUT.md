@@ -7,6 +7,7 @@
 - 字母右上角符号、自定义绑定、拨动输入、主背景配色和底栏功能沿用用户配置。“显示底部功能栏”（`AppPrefs.Keyboard.showFooterBar`，默认关）打开后键盘最下面才绘制地球/语音那一行；关闭时该行不绘制，键盘变矮；只在整行都是语言切换与语音键时才移除，混合行不动，九宫格与其他主题没有这一行因此不受影响。
 - 角标小符号以主题符号色的 55% 不透明度叠在键面上（浅色主题约 `#A9ABAF`、深色约 `#9E9E9E`），只作提示，不参与命中与提交；设置页预览使用同一混合比例。角标在键帽顶部**水平居中**（参考微信输入法的摆放），用户自定义的拨动绑定与 Shift 的 `en/EN` 仍画在右上角，两者不会互相挤占。
 - 角标显示什么就提交什么：不再按中英模式改写标点，也不再把闭合半角折成开口半角。26 键的角标按微信输入法的键位一一对应（`a -`、`s /`、`d :`、`f ;`、`g (`、`h )`、`j ~`、`k "`、`l '`、`z @`、`x .`、`c #`、`v \``、`b ?`、`n !`、`m …`，`q`–`p` 为 `1`–`0`），全部保持半角：参考设计在 `k/l` 和数字页用的是全角引号与全角句读，但本输入法的键位提交的是字面字符，写全角会把中英模式的分歧搬回数据层。`。，？！：；` 等全角标点仍由符号面板与符号变体提供；原来只挂在 `h/k` 角标与数字页上的 `&` `$` `￥` `{` `}` 已补进符号面板的「常用」页，不会失去入口。
+- 角标的取值只有一处：`smart/KeycapMark.kt` 的 `KeycapMark.resolve`。顺序是**自定义绑定 → 这次拨动真正提交的 `commit` → 主题 `label_symbol`**，实机键帽（`keyboard/KeyView.kt`）、设置页按键预览与「显示按键角标」动效卡（`smart/SmartKeyboardPreview.kt`）、手指按下的拨动气泡都调用它。所以把某个键的角标配成中文标点（`x` 配 `、`）后，键面画的和拨动上屏的是同一个字；主题把 `label_symbol` 与 `commit` 写成两种标点时以 `commit` 为准；只有这条拨动本来就不提交字符（Shift 的 `swipe_down: Mode_switch`、`action:` 类绑定）才回退主题角标，`text:` 空内容（「不输入」）则键面留空、不再拿主题角标充数。此前显示读 `label_symbol`、提交读绑定/`commit`，两处不同源，才会出现「设置里配的是中文、键面还是英文半角」。
 - 顶部栏最左端固定一个应用图标，点击打开笠语输入法；只有参考主题那种 `tool_bar.primary_button` 为 0 宽的主题才出现，图标是工具栏、候选条、面板标题三种状态的兄弟视图，动画容器整体让出图标格位，不覆盖第一个候选与面板返回键。图标只绘制应用图标的前景字形，不画白色底板，字形按主题墨色着色；正在组合（有候选/预编辑）时整个图标格位收起，候选条回收这段宽度，组合结束后复原。
 - 按下字母显示连体放大气泡，松开、取消、角标拨动、滑行或进入光标长按时收起；气泡不接收触摸，也不改变字符提交时机。
 - 底排 123 和表情与 Shift 等宽；回车占可用行宽约 20%，空格使用剩余空间，约为 50%。像素舍入由空格吸收，整行不溢出。
@@ -259,7 +260,7 @@
 | 布局常量与高度兼容 | `smart/ReferenceQwertyGeometry.kt`、`smart/SmartInputPrefs.kt` |
 | 实际按键尺寸、触摸区域与底栏 | `keyboard/Keyboard.kt`（含 `dropFooterRow` 与 `isDedicatedFooterRow`）、`KeyboardView.kt`、`KeyboardWindow.kt` |
 | 顶部栏应用图标与栏左格 | `bar/ui/AppIconButton.kt`、`bar/InputBarDelegate.kt`、`bar/ui/AlwaysUi.kt` |
-| 角标显示规则与颜色 | `smart/KeycapPunctuation.kt`、`keyboard/KeyView.kt`、`smart/KeyBindingHint.kt` |
+| 角标显示规则与颜色 | `smart/KeycapMark.kt`（显示＝提交的唯一取值）、`smart/KeycapPunctuation.kt`、`keyboard/KeyView.kt`、`smart/KeyBindingHint.kt` |
 | 数字页标点条 | `smart/ReferencePunctuationStrip.kt`、`smart/ReferencePunctuationCatalog.kt`、`bar/InputBarDelegate.kt`（挂在候选栏格位）、`keyboard/Keyboard.kt`（`showsPunctuationStrip`）、`keyboard/KeyboardWindow.kt`（页面信号） |
 | 九宫格数字面板（自绘几何、高度预算、窗口） | `smart/NumberPadSpec.kt`（`NumberPadGeometry`、`NumberPadHeight`、`NumberPadEnterLabel`）、`smart/NumberPadView.kt`、`smart/NumberPadWindow.kt`、`smart/ReferenceBackIcon.kt`、`smart/NumberPageLayout.kt`（`DEFAULT_STYLE`、`keyboard`、`isT9NumberKeyboardId`） |
 | 九宫格字号三档、删除键与角标门控 | `smart/T9Window.kt`（`KEY_LABEL_SP` / `KEY_FUNCTION_SP` / `KEY_HINT_SP`、`backspace()`、`numeric` 分派） |

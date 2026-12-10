@@ -922,7 +922,11 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         paint.textSize = dp(11f)
         listOf("q", "w", "e", "r", "a", "s", "d", "f").forEachIndexed { index, key ->
             val rect = keyRect(key) ?: return@forEachIndexed
-            val mark = KeyBindingLabels.defaultHint(key)
+            // 与实机键帽同源（[KeycapMark]）：用户把某个键的角标配成中文标点后，这张卡
+            // 也要画中文。旧实现只画主题镜像表，动效卡与键面会各说一套。这张卡只有 11 dp，
+            // 长短语只取前三个字，免得画到相邻键帽上。
+            val binding = prefs.binding(key, prefs.flickDirection == FlickDirection.UP)
+            val mark = KeycapMark.resolve(binding, null, KeyBindingLabels.defaultHint(key)).take(3)
             if (mark.isEmpty()) return@forEachIndexed
             val local = smooth(phase(motionProgress, .06f + index * .03f, .30f + index * .03f)) * fade
             if (local <= .01f) return@forEachIndexed
@@ -1069,7 +1073,11 @@ class SmartKeyboardPreview(context: Context) : View(context), MotionPreview {
         val binding = if (showGestureHints) {
             prefs.binding(bindingKey, gestureUp ?: (direction == FlickDirection.UP))
         } else null
-        val corner = if (showGestureHints) KeyBindingLabels.defaultHint(bindingKey, t9) else ""
+        val corner = if (showGestureHints) {
+            // 与实机同一个取值口径（[KeycapMark]）：自定义绑定优先，没有绑定才画主题角标。
+            // 预览没有 Key 对象，主题一侧用 [KeyBindingLabels.defaultHint] 这张镜像表。
+            KeycapMark.resolve(binding, null, KeyBindingLabels.defaultHint(bindingKey, t9))
+        } else ""
         if (showGestureHints && KeyBadgePolicy.showsCornerBadge(
                 smartFeaturesEnabled = true,
                 direction = direction,
