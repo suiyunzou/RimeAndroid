@@ -53,9 +53,14 @@ class SymbolPadWindow(
     /** 随包分类数据只读一次：底栏与内容都从这里取。 */
     private val categories by lazy { SymbolCategoryCatalog.load(context) }
 
-    /** 最近使用：只存详细符号页上屏的字符，容量两屏。 */
+    /**
+     * 最近使用：只存详细符号页上屏的字符，容量两屏。
+     *
+     * 读写失败（文件系统异常、应用上下文还没就绪）时退回空历史：符号页照常能开，
+     * 只是「最近使用」显示空态，不让一次 IO 把整页带崩。
+     */
     private val history by lazy {
-        SymbolHistory(HISTORY_CAPACITY).apply { runCatching { load() } }
+        runCatching { SymbolHistory(HISTORY_CAPACITY).apply { load() } }.getOrNull()
     }
 
     private var mode: SymbolPadMode = initial
@@ -139,9 +144,13 @@ class SymbolPadWindow(
 
     /** 底栏顺序：最近使用在前，其余是随包分类；最近使用的内容每次现取（上屏后会变）。 */
     private fun allCategories(): List<SymbolCategory> {
-        val recent = SymbolCategoryCatalog.recentCategory(history.toOrderedList())
+        val recent = SymbolCategoryCatalog.recentCategory(orderedHistory())
         return listOf(recent) + categories
     }
+
+    /** 最近使用的上屏顺序；历史不可用时是空表，分类照样出现在底栏。 */
+    private fun orderedHistory(): List<String> =
+        history?.let { runCatching { it.toOrderedList() }.getOrNull() }.orEmpty()
 
     private fun showDetail() {
         mode = SymbolPadMode.DETAIL
@@ -193,8 +202,12 @@ class SymbolPadWindow(
         if (text.isEmpty()) return
         common.listener.onSmartAction("text:$text")
         if (mode != SymbolPadMode.DETAIL) return
-        history.insert(text)
-        runCatching { history.save() }
+        history?.let { store ->
+            runCatching {
+                store.insert(text)
+                store.save()
+            }
+        }
         if (selectedCategoryId == SymbolCategoryCatalog.RECENT_ID) refresh()
     }
 
