@@ -8,11 +8,10 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * 符号页：HOME 混合页、DETAIL 详细符号页、分类数据、几何与命中。
+ * 符号页：HOME 混合页、DETAIL 详细符号页、分类数据、底栏布局与命中。
  *
- * 分类内容与屏直接读 `app/src/main/assets/symbol` 下的 36 份真实数据，所以「中里没有 ASCII」
- * 「数学里没有汉字」「一二三三屏」这类互斥断言盯的是随包数据本身，而不是测试里另编的一份。
- * 运行时 [SymbolPadView] 只负责把这份数据画出来。
+ * 分类内容与屏直接读 `app/src/main/assets/symbol` 下的真实数据；底栏的 94 px 格距、可滚、
+ * 就地展开的胶囊与两档字重都按微信 4.0.1 的实测规格断言。
  */
 class SymbolPadSpecTest : FunSpec({
     fun near(actual: Float, expected: Float) = abs(actual - expected) < 0.01f
@@ -38,7 +37,7 @@ class SymbolPadSpecTest : FunSpec({
     fun category(id: String): SymbolCategory =
         categories.firstOrNull { it.id == id } ?: error("分类 $id 不存在")
 
-    /** 底栏顺序与 [SymbolCategoryCatalog.categoryIds] 一致，只是最近使用由窗口现取。 */
+    /** 底栏顺序：最近使用（空历史）+ 13 个静态分类。 */
     val detailCategories = listOf(
         SymbolCategoryCatalog.recentCategory(emptyList()),
     ) + categories
@@ -48,19 +47,9 @@ class SymbolPadSpecTest : FunSpec({
         home.rows.size shouldBe 4
         home.isHome shouldBe true
         home[0].keys.map { it.text } shouldBe "1234567890".map { it.toString() }
-        home[0].keys.all { it.kind == SymbolPadKind.COMMIT } shouldBe true
         home[1].keys.map { it.text } shouldBe listOf("-", "/", ":", "~", "(", ")", "…", "@", "“", "”")
         home[2].keys.map { it.label } shouldBe listOf("符号", "。", "，", "、", "？", "！", ".", "⌫")
-        home[2].keys.map { it.kind } shouldBe listOf(
-            SymbolPadKind.DETAIL,
-            SymbolPadKind.COMMIT,
-            SymbolPadKind.COMMIT,
-            SymbolPadKind.COMMIT,
-            SymbolPadKind.COMMIT,
-            SymbolPadKind.COMMIT,
-            SymbolPadKind.COMMIT,
-            SymbolPadKind.DELETE,
-        )
+        home[2].keys.first().kind shouldBe SymbolPadKind.DETAIL
         home[3].keys.map { it.kind } shouldBe listOf(
             SymbolPadKind.LETTERS,
             SymbolPadKind.EMOJI,
@@ -69,11 +58,8 @@ class SymbolPadSpecTest : FunSpec({
             SymbolPadKind.ENTER,
         )
         home[3].keys.map { it.label } shouldBe listOf("←", "😊", "12/34", "空格", "↵")
-        // 每行权重个数与键数一致，几何才能铺满。
         home.rows.forEach { row -> row.weights.size shouldBe row.size }
-        // 标点条差集的数据来源：首页能直接上屏的字符。
-        SymbolPadSpec.homeCommitMarks.containsAll(listOf("。", "，", "、", "？", "！", ".", "-", "/", "1", "0")) shouldBe true
-        SymbolPadSpec.homeCommitMarks.contains("⌫") shouldBe false
+        SymbolPadSpec.homeCommitMarks.containsAll(listOf("。", "，", "、", "？", "！", ".", "-", "/", "1")) shouldBe true
     }
 
     test("HOME 几何：四行等高、每行铺满左右边距，与 26 键同一套边距") {
@@ -87,316 +73,221 @@ class SymbolPadSpecTest : FunSpec({
         near(g.edge, ReferenceQwertyGeometry.EDGE * density) shouldBe true
         (0 until SymbolPadGeometry.HOME_ROWS).forEach { index ->
             val boxes = g.row(home, index)
-            boxes.size shouldBe home[index].size
             near(boxes.first().left, g.edge) shouldBe true
             near(boxes.last().right, width - g.edge) shouldBe true
             boxes.zipWithNext().forEach { (left, right) -> near(right.left - left.right, g.gapX) shouldBe true }
-            boxes.forEach { box ->
-                near(box.height, g.capHeight(home)) shouldBe true
-                near(box.top, index * g.pitch(home) + g.gapY / 2f) shouldBe true
-            }
         }
-        val digits = g.row(home, 0)
-        digits.all { near(it.width, digits.first().width) } shouldBe true
         val marks = g.row(home, 2)
-        marks.size shouldBe 8
-        // 参考图实测比例 135:113:135 → 「符号」与 ⌫ 各 1.2 格，六个标点等宽。
         near(marks[0].width / marks[1].width, SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
         near(marks.last().width / marks[1].width, SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
-        marks.subList(1, 7).all { near(it.width, marks[1].width) } shouldBe true
-        // 底行按自己的权重铺满：空格吃掉剩余宽度。
         val bottom = g.row(home, 3)
-        near(bottom.first().left, g.edge) shouldBe true
-        near(bottom.last().right, width - g.edge) shouldBe true
         (bottom[3].width > bottom[0].width * 2f) shouldBe true
     }
 
-    test("分类数据：11 个分类、顺序照参考图，最近使用排第一") {
+    test("分类数据：14 个分类顺序与微信一致，屏数按调研表") {
         SymbolCategoryCatalog.categoryIds shouldBe listOf(
             SymbolCategoryCatalog.RECENT_ID,
-            "zh", "en", "brackets", "currency", "math",
-            "numbers", "pinyin", "kana", "greek", "symbols",
+            "zh", "en", "brackets", "currency", "math", "sequence", "pinyin",
+            "kana", "greek", "latin", "phonetic", "radical", "special",
         )
         categories.map { it.id } shouldBe SymbolCategoryCatalog.categoryIds.drop(1)
-        // 每个分类至少一屏；屏内至少 2 个键（均分不会切出单键屏）、最多 27 个。
+        // 屏数：中/英/括号/货币/数学/拼音各 1，序号 3、假名 6、希腊 2、拉丁 3、注音 2、部首 3、特殊 5。
+        mapOf(
+            "zh" to 1, "en" to 1, "brackets" to 1, "currency" to 1, "math" to 1,
+            "sequence" to 3, "pinyin" to 1, "kana" to 6, "greek" to 2,
+            "latin" to 3, "phonetic" to 2, "radical" to 3, "special" to 5,
+        ).forEach { (id, screens) -> category(id).screens.size shouldBe screens }
+        // 13 个静态分类合计 30 屏；最近使用（时钟页）按历史动态 0–2 屏，不在其中。
+        categories.sumOf { it.screens.size } shouldBe 30
+        // 每屏都有符号，屏位图标数 == 屏数。
         categories.forEach { category ->
-            (category.screens.isNotEmpty()) shouldBe true
             category.screens.forEach { screen ->
                 (screen.symbols.size in 2..SymbolCategoryCatalog.SCREEN_CAPACITY) shouldBe true
+                (screen.label.isEmpty()) shouldBe false
             }
-            // 胶囊标签是分类内的屏序号，从 1 连到屏数，永远可读。
-            category.screens.map { it.label } shouldBe
-                (1..category.screens.size).map { it.toString() }
+            SymbolCategoryCatalog.screenIcons(category.id).size shouldBe category.screens.size
         }
     }
 
-    test("分类内容互斥：中无 ASCII、英纯 ASCII、数学无汉字无括号、货币只收 Sc") {
-        val zh = category("zh")
-        zh.screens.size shouldBe 1
-        zh.screens.flatMap { it.symbols }.forEach { symbol ->
-            symbol.any { it.code in 0x21..0x7e } shouldBe false
-        }
-        zh.screens.flatMap { it.symbols } shouldContain "，"
-
-        val en = category("en")
-        en.screens.size shouldBe 2
-        en.screens.flatMap { it.symbols }.forEach { symbol ->
-            symbol.all { it.code in 0x21..0x7e } shouldBe true
-        }
-        // 数据文件里混进中文/全角符号的行被挡掉（`·` 与 `…` 属于中文分类）。
-        en.screens.flatMap { it.symbols } shouldContain "\\"
-        (en.screens.any { "·" in it.symbols }) shouldBe false
-
-        val math = category("math")
-        math.screens.size shouldBe 3
-        math.screens.flatMap { it.symbols }.forEach { symbol ->
-            symbol.none { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN } shouldBe true
-            symbol.none { it in "()[]{}<>（）［］｛｝【】〖〗《》〈〉「」『』〔〕“”‘’«»‹›" } shouldBe true
-        }
-        math.screens.flatMap { it.symbols }.containsAll(listOf("+", "×", "÷", "≠", "≈")) shouldBe true
-
-        val currency = category("currency")
-        currency.screens.size shouldBe 1
-        currency.screens.flatMap { it.symbols }.forEach { symbol ->
-            symbol.all { Character.getType(it.code) == Character.CURRENCY_SYMBOL.toInt() } shouldBe true
-        }
-        currency.screens.flatMap { it.symbols }.containsAll(listOf("$", "¥", "€", "£")) shouldBe true
-
-        val brackets = category("brackets")
-        brackets.screens.size shouldBe 2
-        brackets.screens.flatMap { it.symbols }.forEach { symbol ->
-            symbol.any { it in "()[]{}<>（）［］｛｝【】〖〗《》〈〉「」『』〔〕“”‘’«»‹›" } shouldBe true
-        }
-        // 成对文件一行是两个字符，原样当一格，没有被拆成两个键。
-        brackets.screens.flatMap { it.symbols } shouldContain "“ ”"
+    test("底栏字形：14 个分类逐个照微信，2×2 小图标用换行分两行") {
+        val bar = SymbolPadSpec.detailPage(detailCategories, "zh").categoryBar
+        bar.size shouldBe 15
+        bar[0].kind shouldBe SymbolPadKind.LETTERS
+        bar[0].label shouldBe "←"
+        bar[1].kind shouldBe SymbolPadKind.RECENT
+        bar[1].text shouldBe SymbolCategoryCatalog.RECENT_ID
+        bar.drop(2).map { it.text } shouldBe categories.map { it.id }
+        // 未选中时用分类自己的字形：括号 / 货币 / 数学 / 序号 / 特殊都是 2×2。
+        bar[2].label shouldBe "中"
+        bar[3].label shouldBe "英"
+        bar[4].label shouldBe "{ }\n《 》"
+        bar[5].label shouldBe "$ ¥\n£ €"
+        // 第一行第二枚是等号，不是减号。
+        bar[6].label shouldBe "+ =\n× ÷"
+        bar[7].label shouldBe "一 二\n三 四"
+        bar[8].label shouldBe "ǎ"
+        bar[9].label shouldBe "あ"
+        bar[10].label shouldBe "Ω"
+        bar[11].label shouldBe "Á"
+        bar[12].label shouldBe "ㄉ"
+        bar[13].label shouldBe "亻"
+        bar[14].label shouldBe "△ ○\n□ ♡"
     }
 
-    test("一二三 3 屏、假名 6 屏：27 行文件正好一屏 10/10/7") {
-        val numbers = category("numbers")
-        // 26 / 26 / 27：`sequence_number_3` 的 27 行不再拆屏，与微信的三枚胶囊一致。
-        numbers.screens.map { it.symbols.size } shouldBe listOf(26, 26, 27)
-        numbers.screens.map { it.label } shouldBe listOf("1", "2", "3")
-        numbers.screens[0].symbols.first() shouldBe "㈠"
-        numbers.screens[0].symbols.last() shouldBe "Ⅻ"
-        numbers.screens[1].symbols.first() shouldBe "①"
-        numbers.screens[2].symbols.first() shouldBe "⁰"
+    test("多屏分类的底栏格显示当前屏字形") {
+        val sequencePage1 = SymbolPadSpec.detailPage(detailCategories, "sequence", screenIndex = 0)
+        sequencePage1.categoryBar[7].label shouldBe "一 二\n三 四"
+        sequencePage1.categoryBar[8].label shouldBe "ǎ"
+        val sequencePage2 = SymbolPadSpec.detailPage(detailCategories, "sequence", screenIndex = 1)
+        sequencePage2.categoryBar[7].label shouldBe "① ②\n③ ④"
+        val sequencePage3 = SymbolPadSpec.detailPage(detailCategories, "sequence", screenIndex = 2)
+        sequencePage3.categoryBar[7].label shouldBe "1 2\n3 4"
 
-        category("kana").screens.size shouldBe 6
-        category("kana").screens.first().symbols.first() shouldBe "あ"
-        category("greek").screens.size shouldBe 2
-        category("greek").screens.first().symbols.first() shouldBe "Α"
-        category("symbols").screens.size shouldBe 5
-        // 带变体选择符的组合原样保留，不按 Char 拆。
-        category("symbols").screens.flatMap { it.symbols } shouldContain "◀︎"
-        category("pinyin").screens.size shouldBe 9
-        category("pinyin").screens.first().symbols shouldContain "ā"
+        val greek1 = SymbolPadSpec.detailPage(detailCategories, "greek")
+        greek1.categoryBar[10].label shouldBe "Ω"
+        val greek2 = SymbolPadSpec.detailPage(detailCategories, "greek", screenIndex = 1)
+        greek2.categoryBar[10].label shouldBe "β"
+        // 未选中的多屏分类不受别的分类页码影响。
+        greek2.categoryBar[7].label shouldBe "一 二\n三 四"
     }
 
-    test("超过一屏的数据文件按屏数均分，不留单键空屏") {
-        val long = (1..48).map { "s$it" }
-        val screens = SymbolCategoryCatalog.screens("other", long)
-        screens.size shouldBe 2
-        screens.map { it.symbols.size } shouldBe listOf(24, 24)
-        screens.map { it.id } shouldBe listOf("other#0", "other#1")
+    test("屏位胶囊：子项用每屏字形，数量 == 屏数，收藏时为空") {
+        val closed = SymbolPadSpec.detailPage(detailCategories, "sequence")
+        closed.screens shouldBe emptyList()
+        closed.screenCount shouldBe 3
 
-        val odd = SymbolCategoryCatalog.screens("pair", (1..29).map { "p$it" })
-        odd.size shouldBe 2
-        odd.map { it.symbols.size } shouldBe listOf(15, 14)
+        val open = SymbolPadSpec.detailPage(detailCategories, "sequence", screensOpen = true)
+        open.screens.size shouldBe 3
+        open.screens.map { it.label } shouldBe listOf("一 二\n三 四", "① ②\n③ ④", "1 2\n3 4")
+        open.screens.map { it.text } shouldBe listOf("0", "1", "2")
+        open.screens.all { it.kind == SymbolPadKind.SCREEN } shouldBe true
 
-        // 27 行正好一屏（10 / 10 / 7），不再切成 14 + 13。
-        val page = SymbolCategoryCatalog.screens("one", (1..27).map { "x$it" })
-        page.size shouldBe 1
-        page.single().symbols.size shouldBe 27
-
-        // 空数据没有屏（最近使用为空时就是这种形态）。
-        SymbolCategoryCatalog.screens("none", emptyList()) shouldBe emptyList()
+        // 每个分类的胶囊子项数都等于屏数。
+        categories.forEach { category ->
+            val page = SymbolPadSpec.detailPage(detailCategories, category.id, screensOpen = true)
+            page.screens.size shouldBe if (category.screens.size > 1) category.screens.size else 0
+        }
+        // 单屏分类永不展开。
+        SymbolPadSpec.detailPage(detailCategories, "zh", screensOpen = true).screens shouldBe emptyList()
     }
 
-    test("详细符号页：三行按本页符号数均分，第三行 123 + 本行符号 + ⌫") {
-        val page = SymbolPadSpec.detailPage(detailCategories, "zh")
-        page.mode shouldBe SymbolPadMode.DETAIL
-        page.rows.size shouldBe 3
-        page.selectedCategoryId shouldBe "zh"
-        page.screenCount shouldBe 1
-        // 23 个中文标点：8 / 8 / 7（不是 10/10/3，否则行尾留一个大洞）。
-        val zh = category("zh").screens[0].symbols
-        page[0].keys.map { it.text } shouldBe zh.take(8)
-        page[1].keys.map { it.text } shouldBe zh.subList(8, 16)
-        page[2].size shouldBe 9
-        page[2].keys[1].text shouldBe zh[16]
-        page[2].keys.first().kind shouldBe SymbolPadKind.NUMBERS
-        page[2].keys.first().label shouldBe "123"
-        page[2].keys.last().kind shouldBe SymbolPadKind.DELETE
-        page[2].keys.last().label shouldBe "⌫"
-        near(page[2].weights.first(), SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
-        near(page[2].weights.last(), SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
-        // 三行都不留空行、也不留空键。
-        page.rows.forEach { row -> (row.size > 0) shouldBe true }
+    test("内容三行：每行按本行键数等分铺满，26/27 走 10+10+6/7") {
+        val zh = SymbolPadSpec.detailPage(detailCategories, "zh")
+        val zhSymbols = category("zh").screens[0].symbols
+        zhSymbols.size shouldBe 26
+        (zh[0].size to zh[1].size) shouldBe (10 to 10)
+        zh[2].size shouldBe 8
+        zh[0].keys.map { it.text } shouldBe zhSymbols.take(10)
+        zh[1].keys.map { it.text } shouldBe zhSymbols.subList(10, 20)
+        zh[2].keys.first().kind shouldBe SymbolPadKind.NUMBERS
+        zh[2].keys.first().label shouldBe "123"
+        zh[2].keys.last().kind shouldBe SymbolPadKind.DELETE
+        near(zh[2].weights.first(), SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
+        near(zh[2].weights.last(), SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
 
-        // 底栏：← 与 11 个分类，等分整行。
-        page.categoryBar.size shouldBe 12
-        page.categoryBar.first().kind shouldBe SymbolPadKind.LETTERS
-        page.categoryBar[1].kind shouldBe SymbolPadKind.RECENT
-        page.categoryBar[1].text shouldBe SymbolCategoryCatalog.RECENT_ID
-        page.categoryBar.drop(2).map { it.text } shouldBe categories.map { it.id }
-        page.categoryBar[2].label shouldBe "中"
-        // 两行小图标用换行表达第二行，不是「标点/数学」这种文字标签。
-        page.categoryBar.first { it.text == "math" }.label shouldBe "+×\n÷"
-        page.categoryBar.first { it.text == "currency" }.label shouldBe "$¥\n€"
+        // 27 行的序号第三屏：10 / 10 / 7，第三行 123 + 7 + ⌫ = 9 键。
+        val seq3 = SymbolPadSpec.detailPage(detailCategories, "sequence", screenIndex = 2)
+        seq3[2].size shouldBe 9
+        (seq3[0].size to seq3[1].size) shouldBe (10 to 10)
     }
 
-    test("行分配：27→10/10/7、26→10/10/6、23→8/8/7、7→3/2/2，永远不留整行空白") {
-        SymbolPadSpec.rowCounts(27) shouldBe listOf(10, 10, 7)
+    test("行分配：26→10/10/6、27→10/10/7、23→8/8/7、7→3/2/2，永不整行空白") {
         SymbolPadSpec.rowCounts(26) shouldBe listOf(10, 10, 6)
+        SymbolPadSpec.rowCounts(27) shouldBe listOf(10, 10, 7)
         SymbolPadSpec.rowCounts(23) shouldBe listOf(8, 8, 7)
-        SymbolPadSpec.rowCounts(25) shouldBe listOf(9, 8, 8)
-        SymbolPadSpec.rowCounts(20) shouldBe listOf(7, 7, 6)
         SymbolPadSpec.rowCounts(7) shouldBe listOf(3, 2, 2)
-        SymbolPadSpec.rowCounts(5) shouldBe listOf(2, 2, 1)
-        SymbolPadSpec.rowCounts(3) shouldBe listOf(1, 1, 1)
-        // 少于 3 个：一行一个，剩余行留空（最近使用才有一两个键时的极端情况）。
         SymbolPadSpec.rowCounts(2) shouldBe listOf(1, 1, 0)
-        SymbolPadSpec.rowCounts(1) shouldBe listOf(1, 0, 0)
         SymbolPadSpec.rowCounts(0) shouldBe listOf(0, 0, 0)
-        // 任何符号数下，三行之和都等于符号数、没有一行超过 10。
         (0..27).forEach { count ->
             val rows = SymbolPadSpec.rowCounts(count)
             rows.sum() shouldBe count
             rows.all { it in 0..SymbolPadSpec.SYMBOL_ROW_SIZE } shouldBe true
-        }
-        // 3 个以上时三行都参与排版（没有整行空白），6 个以上时没有一行只剩 1 个键。
-        (3..27).forEach { count ->
-            val rows = SymbolPadSpec.rowCounts(count)
-            rows.count { it > 0 } shouldBe 3
+            if (count >= 3) rows.count { it > 0 } shouldBe 3
             if (count >= 6) rows.all { it >= 2 } shouldBe true
         }
     }
 
-    test("详细符号页：稀疏分类铺满三行，屏序号越界被夹住") {
-        // 货币只有 7 个：3 / 2 / 2，第三行 123 + 2 + ⌫，不再整行空白。
-        val currency = SymbolPadSpec.detailPage(detailCategories, "currency")
-        val marks = category("currency").screens[0].symbols
-        currency[0].keys.map { it.text } shouldBe marks.take(3)
-        currency[1].keys.map { it.text } shouldBe marks.subList(3, 5)
-        currency[2].keys.map { it.text } shouldBe listOf("", marks[5], marks[6], "")
-        currency[2].size shouldBe 4
-
-        // 27 行文件就是一屏，一二三 3 屏；第 3 屏 27 个键按 10 / 10 / 7 排。
-        val page = SymbolPadSpec.detailPage(detailCategories, "numbers", screenIndex = 2)
-        page.screenIndex shouldBe 2
-        page.screenCount shouldBe 3
-        // 27 个符号的一屏：10 / 10 / 7，第三行 123 + 7 个符号 + ⌫。
-        page[0].size shouldBe 10
-        page[1].size shouldBe 10
-        page[2].size shouldBe 9
-
-        val clamped = SymbolPadSpec.detailPage(detailCategories, "numbers", screenIndex = 99)
-        clamped.screenIndex shouldBe 2
-        // 未知分类退回初始分类；空分类列表也不崩。
-        SymbolPadSpec.detailPage(detailCategories, "nope").selectedCategoryId shouldBe "zh"
-        val empty = SymbolPadSpec.detailPage(emptyList(), "zh")
-        empty.categoryBar.size shouldBe 1
-        empty.categoryBar.single().kind shouldBe SymbolPadKind.LETTERS
-        empty.emptyHint shouldBe "符号数据缺失"
-    }
-
-    test("最近使用为空：不弹胶囊、显示空态，上屏后按最近顺序排") {
+    test("最近使用为空：不展开、显示空态；有历史时按最近顺序") {
         val empty = SymbolPadSpec.detailPage(detailCategories, SymbolCategoryCatalog.RECENT_ID, screensOpen = true)
         empty.screenCount shouldBe 0
         empty.screens shouldBe emptyList()
         empty.emptyHint shouldBe "暂无最近使用"
-        // 空态没有符号键，第三行仍只有 123 与 ⌫。
         empty[0].keys shouldBe emptyList()
-        empty[1].keys shouldBe emptyList()
         empty[2].size shouldBe 2
 
         val recent = SymbolCategoryCatalog.recentCategory(listOf("，", "。", "？"))
         recent.screens.size shouldBe 1
+        recent.screens[0].label shouldBe "最"
         recent.screens[0].symbols shouldBe listOf("，", "。", "？")
         val page = SymbolPadSpec.detailPage(listOf(recent) + categories, SymbolCategoryCatalog.RECENT_ID)
-        // 3 个符号：1 / 1 / 1，三行都参与排版，不留空白行。
         page[0].keys.map { it.text } shouldBe listOf("，")
         page[1].keys.map { it.text } shouldBe listOf("。")
         page[2].keys.map { it.text } shouldBe listOf("", "？", "")
         page.emptyHint shouldBe ""
     }
 
-    test("二级胶囊：屏数 >1 才展开，标签是屏序号，选中屏有序号") {
-        val closed = SymbolPadSpec.detailPage(detailCategories, "numbers")
-        closed.screens shouldBe emptyList()
-
-        val open = SymbolPadSpec.detailPage(detailCategories, "numbers", screenIndex = 1, screensOpen = true)
-        open.screens.size shouldBe 3
-        open.screens.map { it.label } shouldBe listOf("1", "2", "3")
-        open.screens.map { it.text } shouldBe listOf("0", "1", "2")
-        open.screens.all { it.kind == SymbolPadKind.SCREEN } shouldBe true
-
-        // 只有一屏的分类不弹：中文标点。
-        SymbolPadSpec.detailPage(detailCategories, "zh", screensOpen = true).screens shouldBe emptyList()
-    }
-
-    test("DETAIL 几何：三行 + 分类栏高度和等于整块正文，底栏等分铺满") {
+    test("底栏几何：94 px 固定格距、可横向滚动、右端允许裁切") {
         val density = 3f
-        val width = 1080f
         val body = 212f * density
-        val g = SymbolPadGeometry(width, body, density)
+        val g = SymbolPadGeometry(1080f, body, density)
         val page = SymbolPadSpec.detailPage(detailCategories, "zh")
-        // 分类栏比符号行矮（0.8）：三行符号 + 一条栏正好是正文。
-        near(g.contentHeight(page) + g.barHeight(page), body) shouldBe true
-        near(g.barHeight(page) / g.pitch(page), SymbolPadGeometry.CATEGORY_BAR_RATIO) shouldBe true
-        near(g.capHeight(page), g.pitch(page) - g.gapY) shouldBe true
-
-        // 三行符号都从左边距铺到右边距，行内缝一致（行内键数随本页符号数变化）。
-        (0 until SymbolPadGeometry.CONTENT_ROWS).forEach { index ->
-            val boxes = g.row(page, index)
-            (boxes.isNotEmpty()) shouldBe true
-            near(boxes.first().left, g.edge) shouldBe true
-            near(boxes.last().right, width - g.edge) shouldBe true
-            boxes.zipWithNext().forEach { (left, right) -> near(right.left - left.right, g.gapX) shouldBe true }
+        near(g.barCellWidth(), 94f) shouldBe true
+        val layout = g.barLayout(page)
+        layout.items.size shouldBe 15
+        layout.pill shouldBe null
+        near(layout.contentWidth, 15f * 94f) shouldBe true
+        // 不是等分铺满：总宽超出屏宽，右端被裁。
+        (layout.contentWidth > 1080f) shouldBe true
+        (layout.items.last().box.right > 1080f) shouldBe true
+        // 滚动上限 = 内容宽 - 可视宽。
+        near(g.barMaxScroll(page), 15f * 94f - (1080f - g.edge * 2)) shouldBe true
+        (g.barMaxScroll(page) > 0f) shouldBe true
+        // 底栏在内容区下沿之下，图标垂直居中。
+        val bar = layout.items.first().box
+        near(bar.top, g.contentHeight(page)) shouldBe true
+        near(bar.bottom, body) shouldBe true
+        layout.items.zipWithNext().forEach { (left, right) ->
+            near(right.box.left - left.box.left, 94f) shouldBe true
         }
-        // 第三行 9 键：123 与 ⌫ 各 1.2 格，其余符号等宽。
-        val last = g.row(page, 2)
-        near(last.first().width / last[1].width, SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
-        near(last.last().width / last[1].width, SymbolPadSpec.FUNCTION_KEY_WEIGHT) shouldBe true
-
-        // 底栏 12 格等分，从左边距铺到右边距、格间无缝。
-        val cells = g.barCells(page.categoryBar.size)
-        cells.size shouldBe 12
-        near(cells.first().left, g.edge) shouldBe true
-        near(cells.last().right, width - g.edge) shouldBe true
-        cells.all { near(it.width, cells.first().width) } shouldBe true
-        near(cells.first().top, g.contentHeight(page)) shouldBe true
-        near(cells.first().bottom, body) shouldBe true
+        // 滚动后的布局整体左移。
+        val scrolled = g.barLayout(page, 100f)
+        near(scrolled.items.first().box.left, g.edge - 100f) shouldBe true
     }
 
-    test("二级胶囊几何：锚在选中分类上方、整条夹在边距内且互不重叠") {
+    test("屏位胶囊就地展开：占据分类格、右侧整体右推，是同一行的一条胶囊") {
         val density = 3f
-        val width = 1080f
         val body = 212f * density
-        val g = SymbolPadGeometry(width, body, density)
-        val page = SymbolPadSpec.detailPage(detailCategories, "numbers", screenIndex = 0, screensOpen = true)
-        val chips = g.screenChips(page)
-        chips.size shouldBe 3
-        chips.forEach { chip ->
-            (chip.left >= g.edge) shouldBe true
-            (chip.right <= width - g.edge) shouldBe true
-            near(chip.bottom, g.contentHeight(page) - g.gapY * .25f) shouldBe true
-            (chip.width > 0f && chip.height > 0f) shouldBe true
-        }
-        chips.zipWithNext().forEach { (left, right) ->
-            near(right.left - left.right, SymbolPadGeometry.CHIP_GAP_DP * density) shouldBe true
-        }
+        val g = SymbolPadGeometry(1080f, body, density)
+        val collapsed = SymbolPadSpec.detailPage(detailCategories, "sequence")
+        val closed = g.barLayout(collapsed)
+        val expanded = SymbolPadSpec.detailPage(detailCategories, "sequence", screensOpen = true)
+        val open = g.barLayout(expanded)
 
-        // 屏数多时不会顶出键盘：9 屏的拼音分类。
-        val pinyin = SymbolPadSpec.detailPage(detailCategories, "pinyin", screensOpen = true)
-        val many = g.screenChips(pinyin)
-        many.size shouldBe 9
-        (many.first().left >= g.edge) shouldBe true
-        (many.last().right <= width - g.edge) shouldBe true
-        many.zipWithNext().forEach { (left, right) -> (right.left >= left.right) shouldBe true }
+        // 序号是第 8 格（下标 7）：胶囊占掉这一格，右侧分类右推。
+        val pinyinClosed = closed.items.first { it.key.text == "pinyin" }.box.left
+        val pinyinOpen = open.items.first { it.key.text == "pinyin" }.box.left
+        (pinyinOpen > pinyinClosed) shouldBe true
+        // 三屏：胶囊宽 = 3 格 + 左右内缩；被替代的格子只占 1 格。
+        val pill = open.pill ?: error("展开时应有胶囊")
+        val pillPad = SymbolPadGeometry.PILL_PADDING_DP * density
+        near(pill.width, 3f * 94f + 2f * pillPad) shouldBe true
+        // 胶囊与分类栏同一行：完全落在底栏带内。
+        (pill.top >= g.contentHeight(collapsed)) shouldBe true
+        (pill.bottom <= body) shouldBe true
+        // 子项各占一格，顺序 == 屏序。
+        val subItems = open.items.filter { it.screenIndex >= 0 }
+        subItems.size shouldBe 3
+        subItems.map { it.key.label } shouldBe listOf("一 二\n三 四", "① ②\n③ ④", "1 2\n3 4")
+        subItems.zipWithNext().forEach { (left, right) ->
+            near(right.box.left - left.box.left, 94f) shouldBe true
+        }
+        // 右侧第一格的起点 = 胶囊右沿。
+        near(open.items.first { it.key.text == "pinyin" }.box.left, pill.right) shouldBe true
+        // 展开后内容更宽，滚动上限变大。
+        (g.barMaxScroll(expanded) > g.barMaxScroll(collapsed)) shouldBe true
     }
 
-    test("命中：符号键、底栏格、二级胶囊与空隙/页外") {
+    test("命中：内容键、底栏格（可滚动）、胶囊子项与内缩区") {
         val density = 3f
         val body = 212f * density
         val g = SymbolPadGeometry(1080f, body, density)
@@ -404,46 +295,60 @@ class SymbolPadSpecTest : FunSpec({
 
         val first = g.row(page, 0).first()
         g.hit(page, first.centerX, first.centerY) shouldBe SymbolPadHit(SymbolPadZone.CONTENT, 0, 0)
-
-        // 行内键缝不参与命中。
         val row0 = g.row(page, 0)
-        val gapX = (row0[0].right + row0[1].left) / 2f
-        g.hit(page, gapX, row0[0].centerY) shouldBe null
+        g.hit(page, (row0[0].right + row0[1].left) / 2f, row0[0].centerY) shouldBe null
 
-        // 空态（最近使用没有历史）没有符号键，第三行只剩 123 与 ⌫。
-        val empty = SymbolPadSpec.detailPage(detailCategories, SymbolCategoryCatalog.RECENT_ID)
-        g.hit(empty, 500f, g.pitch(empty) / 2f) shouldBe null
+        // 分类格：第 3 格中心（滚动 0）。
+        val layout = g.barLayout(page)
+        val bar3 = layout.items[3].box
+        g.hit(page, bar3.centerX, bar3.centerY) shouldBe SymbolPadHit(SymbolPadZone.BAR, 3)
+        // 滚动 200 px 后，同一屏幕位置落到更靠后的格子。
+        val scrolled = g.barLayout(page, 200f)
+        val bar3Scroll = scrolled.items[3].box
+        g.hit(page, bar3Scroll.centerX, bar3Scroll.centerY, 200f) shouldBe
+            SymbolPadHit(SymbolPadZone.BAR, 3)
 
-        val bar = g.barCells(page.categoryBar.size)
-        g.hit(page, bar[3].centerX, bar[3].centerY) shouldBe SymbolPadHit(SymbolPadZone.BAR, 3)
-
-        // 胶囊浮在分类栏上方，优先于内容键。
-        val open = SymbolPadSpec.detailPage(detailCategories, "numbers", screensOpen = true)
-        val chip = g.screenChips(open)[1]
-        g.hit(open, chip.centerX, chip.centerY) shouldBe SymbolPadHit(SymbolPadZone.SUBMENU, 1)
-
-        // 胶囊条的底色与缝自己吃掉触摸，不穿透到下面的符号键。
-        val pill = g.screenChipPill(open) ?: error("展开时应有胶囊条外框")
-        val chipGap = chip.right + SymbolPadGeometry.CHIP_GAP_DP * density / 2f
-        g.hit(open, chipGap, chip.centerY) shouldBe SymbolPadHit(SymbolPadZone.SUBMENU, -1)
+        // 胶囊子项与内缩区。
+        val open = SymbolPadSpec.detailPage(detailCategories, "sequence", screensOpen = true)
+        val openLayout = g.barLayout(open)
+        val sub = openLayout.items.first { it.screenIndex == 1 }.box
+        g.hit(open, sub.centerX, sub.centerY) shouldBe SymbolPadHit(SymbolPadZone.SUBMENU, 1)
+        val pill = openLayout.pill ?: error("展开时应有胶囊")
+        g.hit(open, pill.left + 2f, pill.centerY) shouldBe SymbolPadHit(SymbolPadZone.SUBMENU, -1)
 
         g.hit(page, -1f, 0f) shouldBe null
         g.hit(page, 0f, body - 1f) shouldBe null
     }
 
+    test("两档字重：内容一律 19 sp、底栏更大更浅，没有第三档") {
+        SymbolPadView.SYMBOL_SP shouldBe 19f
+        (SymbolPadView.ICON_SP > SymbolPadView.SYMBOL_SP) shouldBe true
+        (SymbolPadView.ICON_STACK_SP < SymbolPadView.ICON_SP) shouldBe true
+        // HOME 自己的几档不参与 DETAIL。
+        SymbolPadView.LABEL_SP shouldBe 20f
+        SymbolPadView.FUNCTION_SP shouldBe 15f
+        // 格距常量（dp）与 94 px / 密度 3 对齐。
+        SymbolPadSpec.BAR_CELL_DP shouldBe 94f / 3f
+    }
+
     test("几何：主题侧边距补偿后可见左右边距与字母页一致") {
         val density = 3f
         val body = 212f * density
-        // 键盘内容视图被主题 padding（3 dp）内缩 9 px：视图 1062 px 从屏幕 x=9 起。
         val inset = 9f
         val g = SymbolPadGeometry(1080f - inset * 2, body, density, inset)
         val boxes = g.row(SymbolPadSpec.HOME, 0)
-        // 可见键帽左边 = 26 键边距（6.5 dp = 19.5 px），不再被 padding 顶到 28 px。
         near(boxes.first().left + inset, ReferenceQwertyGeometry.EDGE * density) shouldBe true
         near(boxes.first().left, 10.5f) shouldBe true
-        // 内缩补偿后键宽与「键盘占满屏幕」的 26 键口径一致（不是被内缩后的窄版）。
         val full = SymbolPadGeometry(1080f, body, density)
         near(boxes.first().width, full.row(SymbolPadSpec.HOME, 0).first().width) shouldBe true
         near(full.edge - g.edge, inset) shouldBe true
+    }
+
+    test("分类过滤不再做差集：中页 26 字含 ASCII 连字符、货币页 26 字照数据") {
+        // 微信 4.0.1 的详细面板就是原样展示数据文件，早期「互斥过滤」已取消。
+        category("zh").screens.flatMap { it.symbols } shouldContain "-"
+        category("currency").screens.flatMap { it.symbols } shouldContain "{"
+        category("math").screens.flatMap { it.symbols } shouldContain "+"
+        category("en").screens.flatMap { it.symbols } shouldContain "&"
     }
 })

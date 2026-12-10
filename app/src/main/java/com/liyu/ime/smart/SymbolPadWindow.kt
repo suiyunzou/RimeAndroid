@@ -24,7 +24,8 @@ import org.kodein.di.instance
  *
  * - [SymbolPadMode.HOME]（默认）：26 键 `123` 进来的混合数字/符号页，版式沿用改造前的四行
  *   键帽，是 [SymbolPadView.onDetail] 的起点；
- * - [SymbolPadMode.DETAIL]：微信输入法的详细符号页，底栏 11 个分类 + 三行符号 + 二级胶囊。
+ * - [SymbolPadMode.DETAIL]：微信输入法 4.0.1 的详细符号页，三行符号 + 一条固定 94 px 格距、
+ *   可横向滚动的分类栏；选中的多屏分类就地展开成屏位胶囊（自动展开、再点当前屏收起）。
  *
  * 为什么不是主题键盘页：符号页要把 `符号` 画得比标点宽、⌫ 比标点略宽、空格吃掉剩余宽度，
  * 主题的等宽网格表达不了；这一页与九宫格数字面板一样自绘，几何只此一份
@@ -84,7 +85,6 @@ class SymbolPadWindow(
             onScreen = { index -> selectScreen(index) }
             onToggleScreens = { open -> setScreensOpen(open) }
             onSwipeCategory = { forward -> swipeCategory(forward) }
-            onDismissScreens = { setScreensOpen(false) }
         }
     }
 
@@ -102,6 +102,8 @@ class SymbolPadWindow(
         // 与九宫格数字面板同一份高度预算：正文 + 共享底栏，横屏再受面板预算约束。
         // 从九宫格键盘（高度可自定义）进来也回到 26 键口径，符号页不跟着别的页变高。
         manager.view.layoutParams = manager.view.layoutParams?.apply { height = panelHeightPx() }
+        // 入口直接是详细符号页时，同样让多屏分类一进来就展开胶囊。
+        if (mode == SymbolPadMode.DETAIL) screensOpen = hasMultipleScreens(selectedCategoryId)
         refresh()
     }
 
@@ -156,16 +158,21 @@ class SymbolPadWindow(
         mode = SymbolPadMode.DETAIL
         selectedCategoryId = SymbolCategoryCatalog.INITIAL_ID
         screenIndex = 0
-        screensOpen = false
+        // 多屏分类一进来就展示屏位胶囊，不用再点一次图标。
+        screensOpen = hasMultipleScreens(selectedCategoryId)
         refresh()
     }
 
     private fun selectCategory(id: String) {
         selectedCategoryId = id
         screenIndex = 0
-        screensOpen = false
+        screensOpen = hasMultipleScreens(id)
         refresh()
     }
+
+    /** 屏位胶囊默认跟随：选中多屏分类自动展开，单屏分类保持收起。 */
+    private fun hasMultipleScreens(id: String): Boolean =
+        allCategories().firstOrNull { it.id == id }?.screens?.size?.let { it > 1 } ?: false
 
     private fun selectScreen(index: Int) {
         screenIndex = index
@@ -188,7 +195,8 @@ class SymbolPadWindow(
         val changed = next != current || screensOpen
         selectedCategoryId = ids.getOrElse(next) { selectedCategoryId }
         screenIndex = 0
-        screensOpen = false
+        // 滑到哪一类就展示哪一类的胶囊：多屏自动展开，单屏自动收起。
+        screensOpen = hasMultipleScreens(selectedCategoryId)
         if (changed) refresh()
     }
 
