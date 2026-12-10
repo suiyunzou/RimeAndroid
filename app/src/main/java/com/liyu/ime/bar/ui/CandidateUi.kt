@@ -21,6 +21,7 @@ import splitties.views.dsl.constraintlayout.before
 import splitties.views.dsl.constraintlayout.centerVertically
 import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
+import splitties.views.dsl.constraintlayout.endToStartOf
 import splitties.views.dsl.constraintlayout.lParams
 import splitties.views.dsl.constraintlayout.startOfParent
 import splitties.views.dsl.core.Ui
@@ -75,14 +76,15 @@ class CandidateUi(
                     startOfParent()
                 },
             )
-            // 候选条铺到**面板右缘**：右端按钮改为覆盖层（见下方 add 顺序），末枚候选
-            // 被条自身裁掉半枚、压在箭头底下，不再为了给箭头让位而预留一格空白。
-            // 与微信同机表现一致：横向滑过去就能看到剩下的候选。
+            // 候选条铺到**箭头左侧**为止：右端按钮仍是覆盖层（见下方 add 顺序），但条本身
+            // 到按钮左缘就结束。此前条铺到面板右缘、末枚候选从箭头底下穿过，候选字与箭头
+            // 图标叠在一起（实机「组恩的」压在 ⌄ 上），看起来是两个元素打架。
+            // 现在末枚候选仍然会被裁（横向滑过去看剩下的），只是裁在箭头左边、不再压字。
             add(
                 compatView,
                 lParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) {
                     after(panelBackButton, dp(theme.style.candidatePadding / 2))
-                    endOfParent()
+                    endToStartOf(unrollButton)
                 },
             )
             // 右端按钮都在候选条之后加入，画在条之上：候选从它们下面穿过，命中区仍然归按钮。
