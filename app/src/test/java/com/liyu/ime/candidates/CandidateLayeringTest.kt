@@ -213,6 +213,36 @@ class CandidateLayeringTest : FunSpec({
         CandidateLayering.spanOf("shu", 0) shouldBe CandidateSpan.FULL
     }
 
+    test("shurfa 回归（内联 preedit）：preedit 为空时用原始输入算 3 个音节，单字前缀行沉到整跨度之后") {
+        // 内联 preedit 模式（`InlinePreeditMode.COMPOSING_TEXT`）下框架缓存的 composition 是空的，
+        // 只有引擎的原始输入还在：没有这条兜底，`inputSyllables` 返回 0，跨度整条不生效，
+        // 菜单原序（`数 书 术 📖 📚 输入法`）就是显示序，纠错行 `输入法` 掉到第 6 位。
+        val rules = CandidatePolicy.rulesFor(
+            "wanxiang",
+            "",
+            asciiMode = false,
+            traditional = false,
+            rawInput = "shurfa",
+        ).copy(simplified = false, rareDemotion = false)
+        rules.inputSyllables shouldBe 3
+        val items = listOf(
+            row("数", 0, "shu"),
+            row("书", 1, "shu"),
+            row("术", 2, "shu"),
+            row("📖", 3),
+            row("📚", 4),
+            row("输入法", 5, correction("shurfa", "shu ru fa")),
+        )
+        val out = CandidatePolicy.apply(items, rules, CandidateGlyphs.EMPTY)
+        texts(out) shouldContainExactly listOf("📖", "📚", "输入法", "数", "书", "术")
+        // `数/书/术` 只覆盖 1 个音节的拼写 → 部分跨度，全部在整跨度之后；引擎下标不变。
+        indexes(out) shouldContainExactly listOf(3, 4, 5, 0, 1, 2)
+        out.takeLast(3).forEach { it.span shouldBe CandidateSpan.PARTIAL }
+        // 注意 `输入法` 不是第 1：`📖`/`📚` 没有拼写（空注释），按契约「拿不到拼写 → 整跨度」
+        // 是整跨度 L0，必然排在整跨度 L2 的纠错行前面。要让纠错行进第一位是层/跨度的契约
+        // 变更（或引擎侧排序），不是音节数能决定的。
+    }
+
     test("shurfa 回归：整跨度纠错行排在全部部分跨度行之前") {
         // 夹具照抄实测菜单：5 条 `shu` 行（只覆盖 3 个音节里的 1 个）+ 1 条整跨度纠错行。
         val items = listOf(

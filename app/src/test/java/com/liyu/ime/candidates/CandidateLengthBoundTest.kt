@@ -37,19 +37,71 @@ class CandidateLengthBoundTest : FunSpec({
         CandidatePolicy.inputSyllables("nü'ma") shouldBe 2
     }
 
-    test("音节数：没有分隔符时退回整串最少音节切分，单音节不给界") {
+    test("音节数：preedit 的单字母段也算一个音节（r/n/m 是儿化或鼻韵尾）") {
+        // `shurfa` 的 preedit 是三段：`shu` / `r` / `fa`。音节表里没有单字母 `r`，
+        // 所以这里只能按撇号段数算——退化成整串切分会返回 0，跨度与长度上界整条失效。
+        CandidatePolicy.inputSyllables("shurfa", "shu'r fa") shouldBe 3
+        CandidatePolicy.inputSyllables("shurfa", "shu'r'fa") shouldBe 3
+        CandidatePolicy.inputSyllables("shurfa", "shu r fa") shouldBe 3
+        CandidatePolicy.inputSyllables("shurfa", "shu'r fa\u2038") shouldBe 3
+        // 声调记号与 ü 不影响段数。
+        CandidatePolicy.inputSyllables("shurufa", "shū'rù'fǎ") shouldBe 3
+        CandidatePolicy.inputSyllables("nima", "nü'ma") shouldBe 2
+    }
+
+    test("音节数：没有 preedit 时退回整串最少音节切分（单字母音节可切）") {
         CandidatePolicy.inputSyllables("enen") shouldBe 2
         CandidatePolicy.inputSyllables("enne") shouldBe 2
         CandidatePolicy.inputSyllables("nihaoma") shouldBe 3
+        CandidatePolicy.inputSyllables("nihao") shouldBe 2
+        CandidatePolicy.inputSyllables("wojuede") shouldBe 3
+        CandidatePolicy.inputSyllables("shurfa") shouldBe 3 // shu+r+fa，`r` 现在在音节表里
         // `xian` 也可能是 `xi'an`，任何上界都会误杀「西安」，所以单音节回退返回 0。
         CandidatePolicy.inputSyllables("xian") shouldBe 0
         CandidatePolicy.inputSyllables("wo") shouldBe 0
+    }
+
+    test("音节数：preedit 不可信或缺失时才看原始输入，两者都拿不到返回 0") {
+        // preedit 段里混进汉字：不是拼音切分，整条不信，退回 input 的最少音节切分。
+        CandidatePolicy.inputSyllables("nihao", "ni好'hao") shouldBe 2
+        // preedit 为空（内联 preedit 模式）时，同一份原始输入仍能算出来。
+        CandidatePolicy.inputSyllables("shurfa", "") shouldBe 3
+        CandidatePolicy.inputSyllables("shurfa", null) shouldBe 3
+        listOf("", "chatgpt", "123", "你好", "wo,", "\u2038").forEach {
+            CandidatePolicy.inputSyllables(it) shouldBe 0
+            CandidatePolicy.inputSyllables(it, it) shouldBe 0
+        }
+        CandidatePolicy.inputSyllables("", "") shouldBe 0
     }
 
     test("音节数：拿不到音节信息时返回 0（不约束）") {
         listOf("", "chatgpt", "123", "你好", "wo,", "\u2038").forEach {
             CandidatePolicy.inputSyllables(it) shouldBe 0
         }
+    }
+
+    test("rulesFor：preedit 为空（内联 preedit 模式）时用原始输入算音节数") {
+        val inline = CandidatePolicy.rulesFor(
+            "wanxiang",
+            "",
+            asciiMode = false,
+            traditional = false,
+            rawInput = "shurfa",
+        )
+        inline.chineseMode shouldBe true
+        inline.inputSyllables shouldBe 3
+        inline.maxVisibleChars shouldBe 3
+        // 没有原始输入时仍旧什么都不判（与改动前一致）。
+        CandidatePolicy.rulesFor("wanxiang", "", asciiMode = false, traditional = false)
+            .inputSyllables shouldBe 0
+        // preedit 在手时以 preedit 为准，原始输入不参与。
+        CandidatePolicy.rulesFor(
+            "wanxiang",
+            "en'en",
+            asciiMode = false,
+            traditional = false,
+            rawInput = "enenaaaa",
+        ).inputSyllables shouldBe 2
     }
 
     test("enen 两个音节：三字的「额呢恩」被挡，两字的「恩恩」留下，引擎下标不前移") {
