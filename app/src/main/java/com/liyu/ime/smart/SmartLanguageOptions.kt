@@ -26,7 +26,9 @@ object SmartLanguageOptions {
         // Whole-sentence re-rank by the character trigram model. Same class of bug as
         // `short_correction` was: the switch existed in the schema with reset 0 and nothing
         // ever set it, so the correction channel's sentence sat outside the first page on
-        // every real device.
+        // every real device. Pushing it is what keeps an explicit user choice working; the
+        // default is off again since 2026-12-10 (see SmartInputPrefs.charGrammarRerank),
+        // so a fresh install no longer gets a repaired sentence pinned at row 2.
         api.setRuntimeOption("char_grammar_rerank", prefs.charGrammarRerank)
         // Touch evidence (S5): the producer computes the per-letter cost, but the
         // engine owns the decision, so both sides read this one switch. Off by

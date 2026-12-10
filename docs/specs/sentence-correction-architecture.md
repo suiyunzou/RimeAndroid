@@ -30,7 +30,7 @@ diagnostic: correction.component-count
 graph TD
   IN["输入串（拼音，含错键）"] --> A["A 路：librime 音节图 + NearSearchCorrector<br/>多处纠错同时发生（图搜索）"]
   IN --> B["B 路：我们的音节格（419 音节表建格）<br/>单处替换 + 代价分级 + 预算搜索"]
-  A --> P["Poet beam（beam_width = max_sentences×3 = 12）<br/>liyu_beam_char_grammar 在 beam 内加 λ·Δ"]
+  A --> P["Poet beam（beam_width = max_sentences×3）<br/>liyu_beam_char_grammar 在 beam 内加 λ·Δ（出厂 λ=0）"]
   B --> Q["修正拼音串 → 字面翻译器重查<br/>无纠错边、不占 beam"]
   P --> L["本地化准入 IsLocalReading（8 邻域判定式）"]
   Q --> L
@@ -113,7 +113,7 @@ I2 的分组（ON 臂，同总体计数）：
 
 | 闸门 | 位置 | 宽度 |
 | :--- | :--- | :--- |
-| 句级 beam | `gear/poet.cc:283` | `beam_width = max_sentences × 3 = 12`（`smart_corrector/max_sentences: 4`） |
+| 句级 beam | `gear/poet.cc:283` | `beam_width = max_sentences × 3`（`smart_corrector/max_sentences: 1` → 3；2026-12-10 止血前是 4 → 12） |
 | 纠错配额 | `gear/script_translator.cc:173` | `max_corrections_ = 4`，每次 Query 最多放 4 条纠错候选出通道 |
 | 第 2 位槽 | `filters/char_grammar_filter.cc` | 只有 **1** 个槽（选位判据已换成 `Row2Eligible`，槽数仍是 1） |
 
@@ -135,22 +135,35 @@ I2 的分组（ON 臂，同总体计数）：
 代价侧：这条路打开 `EditDistanceCorrector` + 8 邻域后实测 **393 ms/键（p95 845）**，是基线的 22.5×，
 且指数几乎没变（1.330→1.374）⇒ 不是渐进复杂度问题，是每键固定倍率放大。
 
-## 4. 出厂配置：`grammar/delta_weight: 0.9` 是承重值
+## 4. 出厂配置：`grammar/delta_weight` 与 `max_sentences` 的标定点
 
-`liyu_beam_char_grammar` 在 Poet 的 beam 里加 `λ · Δ(context, word)`，λ 取 schema 根的 `grammar/delta_weight`，
-**出厂 0.9**。它与 `smart_corrector/max_homophones: 12` + `max_sentences: 4` 是一组绑定的标定点，后两项本来就是出厂值。
+`liyu_beam_char_grammar` 在 Poet 的 beam 里加 `λ · Δ(context, word)`，λ 取 schema 根的 `grammar/delta_weight`。
+
+**2026-12-10 起出厂 λ = 0**（止血），配套 `smart_corrector/max_homophones: 7` + `max_sentences: 1`。
+2026-12-03 到该轮之间出厂 λ = 0.9，与 `max_homophones: 12` + `max_sentences: 4` 是一组绑定的标定点。
+两轮的取舍写在这里，避免下一轮把「改回 0」误读成「证明它没用」：
 
 - 受控 A/B（同一 APK，只改 λ 0.0 vs 0.9）：2200 条菜单里 **2084 条变化**、1100 条首行里 **394 条变化**。
-  beam 里的字符模型是承重的，后置打分替代不了。
+  beam 里的字符模型是承重的，后置打分替代不了——所以组件与开关都留着。
 - 此前出厂 λ=0.0 时的实测：I1 **716/1100**（I1 要求 100%）、I4 **−12pp**（门槛 0.5pp）。
-- 因此**不要把已验收的配置留在设备补丁里**：此前所有验收数字都跑在设备侧 `wanxiang.custom.yaml`
-  打了 `delta_weight: 0.9` 的配置下，而当时仓库出厂是 0.0——验收的是一个用户拿不到的配置。
-  现在出厂值就是 0.9（`wanxiang.schema.yaml` 的 `grammar/delta_weight`），验收必须跑在无补丁的
-  出厂配置上。
-- 现在的防呆：`scripts/accept-device.py --check config` 检测到设备 custom 覆盖 ≠ 出厂值就打印原文并 `exit 3`，一条探针都不跑（该脚本需要设备侧输出，本仓库 CI 不运行）。
+  那一组数字是「λ 该不该进 beam」的证据，不是「λ=0 不能出货」的证据：它测的是当时缺 CMake 注入、
+  字符模型根本没进搜索的构建。
+- 0.9 的副作用：字符模型在 beam 内部就能让**读错但通顺**的解析胜出，正确解析在进菜单之前就消失；
+  同一批配置下 `max_sentences: 4` / `max_homophones: 12` 又把同一串字母的每一种合法切分都拼出来
+  （`enen` 两音节出三字词）。这两条在 2026-12-10 的候选审计里合称「过度纠错」。
+- 止血轮的取值：λ=0、`max_homophones: 7`、`max_sentences: 1`。**`exact_main/max_sentences: 8` 不动**——
+  整句候选是长句纠错的唯一通路，而 `char_grammar_rerank` 默认关之后，那 8 条也是用户手动翻页找正确
+  整句的唯一余量。把 8 砍到 1 能进一步减少长短混排，代价是长句召回（该值 3→8 的注释记录了 3 条时
+  「一半目标进不了菜单」），属于下一轮需要设备实测才能做的标定。
+- 因此**不要把已验收的配置留在设备补丁里**。现在出厂值就是仓库里的值（`wanxiang.schema.yaml` 的
+  `grammar/delta_weight: 0`），验收必须跑在无补丁的出厂配置上。
+- 防呆缺口（**未覆盖**）：`scripts/accept-device.py --check config` 的 `FACTORY_OVERRIDES` 仍钉着
+  `grammar/delta_weight: 0.9` 与 `smart_corrector/max_homophones: 12`，本轮按改动边界没有动它，
+  所以它对新的出厂值会误报 `exit 3`；下一轮做设备验收前必须同步这两项（连同 `test_accept_device.py`
+  的固定装置）。
 
 部署后核对口径：`timestamps/wanxiang.custom` 为 `0`、设备侧 `wanxiang.custom.yaml` 不存在、
-`grammar/*` 与 `smart_corrector/*` 与仓库 schema 零语义差异、logcat 出现 `delta_weight=0.9`。
+`grammar/*` 与 `smart_corrector/*` 与仓库 schema 零语义差异、logcat 出现 `delta_weight=0`。
 
 ## 5. 验收方法
 
@@ -206,7 +219,8 @@ horizontal 29→22（门槛 119）**直接破门**；唯一数量级空间是删
    （n≈25 的子样本 vs 200 行主集的不同抽样），不能相减、不能当趋势。把四类统一到同一 400 行总体后，
    此前所有「通过」全部塌掉（horizontal.gateopen 70%→59%、abbrev 53.6%→40.5%、edit.gateopen 40%→22%、
    时延 18.80→29.41 ms）。判据必须是**同总体、同批行、同一会话**的 A/B。
-2. **测量配置 ≠ 出货配置**。见 §4：所有验收数字都跑在设备侧 `delta_weight: 0.9` 补丁下，而当时仓库出厂是 0.0（现已改为 0.9，补丁不再需要）。
+2. **测量配置 ≠ 出货配置**。见 §4：所有验收数字都跑在设备侧 `delta_weight: 0.9` 补丁下，而当时仓库出厂是 0.0
+   （2026-12-03 起出厂才改成 0.9，2026-12-10 止血轮又回到 0）。
    这一类错误比任何算法错误都致命——它让所有通过项变成假账。凡要报数，先确认设备上没有任何非出厂 custom 覆盖。
 
 另有一条同型的：**同一「构建」的判据是包内 `lib/<abi>/librime_jni.so` 的 SHA-256，不是 APK 的 SHA-256**

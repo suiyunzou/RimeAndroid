@@ -55,6 +55,11 @@ switches:
   states: [上下文重排关, 上下文重排开]
 # Character trigram re-ranking of whole-sentence candidates. Off by default: the
 # model file is optional, and the option is the A/B switch for the device runs.
+# The app used to push its own default (`SmartInputPrefs.charGrammarRerank`, true
+# since 2026-12-03), which made this the shipped "on" state and, together with
+# `smart_corrector/max_homophones`, let a repaired sentence take row 2 on every
+# real device. Since 2026-12-10 the app default is `false` again: the setting is
+# still pushed (a user who turned it on keeps it), the shipped state is off.
 - name: char_grammar_rerank
   reset: 0
   states: [整句复核关, 整句复核开]
@@ -329,7 +334,13 @@ mixed_caps:
   enable_completion: true
   enable_user_dict: false
   contextual_suggestions: false
-  max_sentences: 4
+  # One sentence, not four (2026-12-10). This channel only has to translate the
+  # lower-case runs between the upper-case ones; a second, third and fourth
+  # full-coverage parse of the same letters adds re-segmentations (a longer word
+  # for the same syllables) with no picker behind them, which is the same class of
+  # bug as `smart_corrector` above. Sentence mode itself stays on: the reserved
+  # "~" spelling needs a whole-input parse, not a per-syllable one.
+  max_sentences: 1
   max_homophones: 8
 personal:
   db_class: stabledb
@@ -396,6 +407,12 @@ smart_corrector:
   user_dict: wanxiang
   enable_user_dict: true
   enable_completion: false
+  # Stays **on**, deliberately (2026-12-10). The audit's first choice was to turn
+  # sentence mode off here, but for a typo that still spells valid syllables the
+  # non-sentence path has no full-span phrase to look up and the channel returns
+  # only per-syllable words — i.e. the near-miss repair for a whole sentence
+  # disappears entirely. Sentence mode with **one** slot is the setting that keeps
+  # the channel alive and removes the enumeration; see `max_sentences` below.
   enable_sentence: true
   enable_correction: true
   # librime defaults this to 1 (translator_commons.h:179). With one N-best the
@@ -405,17 +422,39 @@ smart_corrector:
   # (max_sentences * 3). Measured on LS-300's reachable typo subset: 1 -> 4
   # moved recall from 34/153 to 44/153; 8 and 32 added nothing (45 and 46),
   # because the surviving spread is decided by the word graph, not by how many
-  # slots are requested. 4 is the cheapest setting that keeps the whole gain.
-  max_sentences: 4
+  # slots are requested.
+  #
+  # Back to 1 (2026-12-10). A sentence in librime is any word sequence covering
+  # the whole input, so asking for 4 of them does not only add typo repairs: it
+  # enumerates the *re-segmentations* of the same letters, and the rows whose
+  # spelling folds back to the typed input pass this channel through unmodified
+  # (`neighbor_correction_translator.cc`'s else branch keeps the child's weight
+  # and adds no `⁣local:` header). `enen` therefore came back with three-character
+  # rows for a two-syllable input. One slot keeps the candidate that made the
+  # channel worth mounting (the single best repair) and drops the enumeration;
+  # the price is measured, not guessed: 34/153 instead of 44/153 on the reachable
+  # typo subset (the 1 -> 4 gain above), i.e. about ten targets whose repaired
+  # reading was not the top parse lose their row from this channel.
+  max_sentences: 1
   # librime defaults this to 1. The repair channel is the only place where a wide
   # homophone net is worth paying for: it gives the character-trigram beam the
   # characters it needs to propose a corrected sentence (12 took the reachable
-  # typo recall 44 -> 68 of 153). The cost used to be top-1, because a repaired
-  # sentence could climb into row 1; `liyu_char_grammar` now keeps row 1 with the
-  # exact channel and only lets a repair sentence take row 2, so the cost is
-  # contained. `candidate_key_repair` (0 as shipped) is what switches this whole
-  # block on or off, so the value is inert until that switch flips.
-  max_homophones: 12
+  # typo recall 44 -> 68 of 153).
+  #
+  # 12 is no longer shipped (2026-12-10). A wide net does not only add corrected
+  # sentences: it enumerates every legal re-segmentation of the input, and the
+  # channel passes those rows through with the child translator's weight
+  # (`neighbor_correction_translator.cc` never demotes what it did not change).
+  # `enen` is two syllables and came back with three-character rows (`额呢恩`).
+  # 7 is what every other translator in this schema runs at, so the repair channel
+  # stops being a wider net than the exact ones by accident. The display side now
+  # also refuses a candidate with more visible characters than the input has
+  # syllables (`CandidatePolicy.MAX_VISIBLE_CHARS_PER_SYLLABLE`), which is only an
+  # upper bound: the pool itself still has to stop offering the long variants, or
+  # a filtered menu starts one row down for no reason. Recall is the price of
+  # 止血; `candidate_key_repair` (0 as shipped) still switches this whole block
+  # on or off, so the value is inert until that switch flips.
+  max_homophones: 7
   # Opt into the character-trigram beam (`liyu_beam_char_grammar`). The lookup
   # is scoped to this preset by cmake/LiyuPoetGrammar.cmake, so the normal
   # exact/phrase translators keep librime-octagram's verdict untouched.
@@ -460,16 +499,20 @@ grammar:
   # preset selects `liyu_beam_char_grammar`; 0 keeps the composite inert (it
   # returns octagram's score verbatim and never loads the model).
   #
-  # Shipped value. Until this round 0.9 existed only as a `wanxiang.custom.yaml`
-  # patch on the measuring device, so every accepted number described a
-  # configuration no user could get: the factory build measured 716/1100 on I1
-  # and -12pp on I4 with the same code. The value below is the calibrated
-  # operating point — 0.9 *together with* `smart_corrector/max_homophones: 12`
-  # and `max_sentences: 4`, which the preset already carries — measured against
-  # the accepted baseline, and it is what ships from now on. Acceptance must run
-  # without any device-side custom.yaml patch (accept.ps1 refuses one that
-  # overrides a factory value), otherwise the ruler measures the patch again.
-  delta_weight: 0.9
+  # Shipped value: 0 since 2026-12-10 (止血). Between 2026-12-03 and that round
+  # 0.9 shipped here, calibrated together with `smart_corrector/max_homophones: 12`
+  # and `max_sentences: 4`. That operating point moved 2084 of 2200 menus and 394
+  # of 1100 first rows against 0.0, which is why the component itself stays: the
+  # character model has to score inside `Poet`'s search (a post-filter cannot
+  # repair a reading that never reached the beam), and the A/B is only possible
+  # while the composite is mounted. What shipping 0.9 also did was let a
+  # wrong-but-fluent reading replace a correct one *before* the menu existed —
+  # that is the "over-correction" half of the 2026-12-10 audit. λ is therefore
+  # back to 0 so the beam ranks like stock librime, while the switch
+  # (`smart_corrector/grammar`) and the calibration record stay. Acceptance must
+  # still run without any device-side custom.yaml patch: the ruler has to measure
+  # what ships, and what ships is λ = 0.
+  delta_weight: 0
 # Character-level re-ranker (liyu_char_grammar). `model` is resolved through a
 # `char_grammar` resource (.cpg): the user data directory first, the shared data
 # directory as fallback. A missing model leaves the menu exactly as shipped.
