@@ -320,15 +320,65 @@ class SymbolPadSpecTest : FunSpec({
         g.hit(page, 0f, body - 1f) shouldBe null
     }
 
-    test("两档字重：内容一律 19 sp、底栏更大更浅，没有第三档") {
+    test("两档墨迹：内容 34 px「小而粗、近黑」、底栏 38 px「大而细、浅灰」") {
+        val d = 3f // 微信实测那台屏的密度：1 dp = 3 px。
+
+        // HOME 自己那几档不参与 DETAIL，保持原值。
         SymbolPadView.SYMBOL_SP shouldBe 19f
-        (SymbolPadView.ICON_SP > SymbolPadView.SYMBOL_SP) shouldBe true
-        (SymbolPadView.ICON_STACK_SP < SymbolPadView.ICON_SP) shouldBe true
-        // HOME 自己的几档不参与 DETAIL。
         SymbolPadView.LABEL_SP shouldBe 20f
         SymbolPadView.FUNCTION_SP shouldBe 15f
-        // 格距常量（dp）与 94 px / 密度 3 对齐。
-        SymbolPadSpec.BAR_CELL_DP shouldBe 94f / 3f
+
+        // 内容档（DETAIL 唯一一档）：34 px 墨迹 = 几何墨迹 + 上下各 1 px 描边；
+        // 19 sp 时 `【` 的几何墨迹 53 px，按 32 / 53 折回。
+        near(SymbolPadView.DETAIL_SYMBOL_SP, 11.5f) shouldBe true
+        near(SymbolPadView.DETAIL_SYMBOL_SP / SymbolPadView.SYMBOL_SP, 32f / 53f) shouldBe true
+        near(SymbolPadView.DETAIL_STROKE_DP * d, 2f) shouldBe true
+
+        // 底栏档（单行字形）：墨迹高 38 px（微信实测 中 38 / 英 37 / ǎ 39 / あ 36 / Ω 37）。
+        near(SymbolPadView.ICON_INK_DP * d, 38f) shouldBe true
+
+        // 底栏两行小图标：几何整簇 41 px（截图按阈值量到 38–40）、行距 22 px，
+        // 每行几何墨迹 = 41 − 22 = 19 px（截图量到 16–17 px，微信约 17）。
+        near(SymbolPadView.STACK_INK_DP * d, 41f) shouldBe true
+        near(SymbolPadView.STACK_LINE_PITCH_DP * d, 22f) shouldBe true
+        near((SymbolPadView.STACK_INK_DP - SymbolPadView.STACK_LINE_PITCH_DP) * d, 19f) shouldBe true
+        (SymbolPadView.STACK_INK_DP * d - 3f in 38f..42f) shouldBe true
+
+        // 底栏线稿：时钟 44 px，返回箭头标称 36 px（ReferenceBackIcon 再加笔画 ≈ 40 × 26）。
+        near(SymbolPadView.CLOCK_DP * d, 44f) shouldBe true
+        near(SymbolPadView.BAR_BACK_DP * d, 36f) shouldBe true
+
+        // 格距 94 px（15 格、可横向滚动）。
+        near(SymbolPadSpec.BAR_CELL_DP * d, 94f) shouldBe true
+
+        // 选中圆底：78 px，落在微信 76–80 px 之间。
+        (SymbolPadView.PLATE_DP * d >= 76f) shouldBe true
+        (SymbolPadView.PLATE_DP * d <= 80f) shouldBe true
+
+        // 两档必须真的分开：底栏字形比内容字形大（38 > 34）、颜色比内容浅。
+        (SymbolPadView.ICON_INK_DP * d > 34f) shouldBe true
+        near(SymbolPadView.ICON_INK_DP * d - 34f, 4f) shouldBe true
+    }
+
+    test("底栏字色：主题墨色混进主题底色得到微信那一档浅灰，深色主题同比例") {
+        val ink = 0xFF1E1E1E.toInt()
+        val backdrop = 0xFFD1D3D9.toInt()
+        val bar = SymbolPadSpec.barInk(ink, backdrop)
+        // 微信底栏实测 ≈ #606166，±6 以内；且明显比内容墨色浅、比底色深。
+        (abs(((bar shr 16) and 0xFF) - 0x60) <= 6) shouldBe true
+        (abs(((bar shr 8) and 0xFF) - 0x61) <= 6) shouldBe true
+        (abs((bar and 0xFF) - 0x66) <= 6) shouldBe true
+        ((bar and 0xFF) > (ink and 0xFF)) shouldBe true
+        ((bar and 0xFF) < (backdrop and 0xFF)) shouldBe true
+
+        // 不写死 #606166：深色主题按同一比例混出来是「比墨色暗、比底色亮」的深灰。
+        val darkInk = 0xFFE8E8EA.toInt()
+        val darkBack = 0xFF1B1C1F.toInt()
+        val darkBar = SymbolPadSpec.barInk(darkInk, darkBack)
+        ((darkBar and 0xFF) < (darkInk and 0xFF)) shouldBe true
+        ((darkBar and 0xFF) > (darkBack and 0xFF)) shouldBe true
+        // 纯函数：同输入同输出。
+        (SymbolPadSpec.barInk(ink, backdrop) == bar) shouldBe true
     }
 
     test("几何：主题侧边距补偿后可见左右边距与字母页一致") {
