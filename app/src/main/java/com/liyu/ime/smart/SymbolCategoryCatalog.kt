@@ -55,9 +55,11 @@ object SymbolCategoryCatalog {
      * 一屏最多几个键。
      *
      * 微信每屏 26 个（10 + 10 + 6，第三行还挤着 `123` 与 `⌫`）。数据里 27 行的文件
-     * （假名、部首、`sequence_number_3`）按 26 均分成 14 + 13，不会切出只有 1 个键的屏。
+     * （假名、部首、`sequence_number_3`）正好一屏 `10 + 10 + 7`，不再按 26 切成 14 + 13：
+     * 切了会多出一屏只有十几个键、还要多一枚胶囊，反而离微信更远。超过 27 行的文件
+     * （`other` 48、`pair` 29）仍按屏数均分。
      */
-    const val SCREEN_CAPACITY = 26
+    const val SCREEN_CAPACITY = 27
 
     /** 最近使用分类的 id；它的内容来自 [com.liyu.data.SymbolHistory]，不在资产里。 */
     const val RECENT_ID = "recent"
@@ -227,7 +229,7 @@ object SymbolCategoryCatalog {
     /**
      * 一个文件切成一到多屏。
      *
-     * 超过 [SCREEN_CAPACITY] 时按屏数**均分**（48 → 24 + 24，29 → 15 + 14，27 → 14 + 13），
+     * 超过 [SCREEN_CAPACITY] 时按屏数**均分**（48 → 24 + 24，29 → 15 + 14），
      * 不按固定容量直切，否则末尾会剩一屏只有一两个键。胶囊标签是该分类内的屏序号。
      */
     fun screens(name: String, symbols: List<String>): List<SymbolScreen> {
