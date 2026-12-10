@@ -21,14 +21,17 @@ import com.liyu.ime.smart.PinyinSyllables
  *    拿不到音节数时不做约束。
  * 1. 过滤 —— 中文输入下的纯拉丁候选（[Rules.chineseMode]）、简体方案下的
  *    繁体候选（[Rules.simplified]）。
- * 2. 分层 —— L0（完全匹配）全部在前 → L1（轻纠错）→ L2（重纠错），层内保持引擎顺序，
- *    纠错行带上层号后缀（[CandidateLayering]）。这是「不发明分数」的呈现方式。
- * 2.5 层内反馈 —— 纠错反馈学习给出的分数**只在 L1/L2 层内**起作用：分数高的提前，
- *    `score <= `[CorrectionFeedback.HIDE_SCORE] 的纠错行不再显示（引擎高亮行豁免，
- *    整屏都是纠错行时不隐藏）。L0 不动、层间顺序不动（见 [CandidateLayering.apply] 的
+ * 2. 分层 —— **整跨度**（L0 完全匹配 → L1 轻纠错 → L2 重纠错）全部在前，**部分跨度**
+ *    的同层序列在其后（[CandidateLayering]）。整跨度候选永远优先于部分跨度候选：一条
+ *    只覆盖 1 个音节的 `shu` 行（`数/书/术`）不该把覆盖整串 `shu'r'fa` 的整跨度纠错行
+ *    挤下去。跨度判据只用 comment 里的拼写，拿不到拼写的行按整跨度处理（宁可不判）。
+ *    纠错行带上层号后缀。
+ * 2.5 组内反馈 —— 纠错反馈学习给出的分数**只在「同跨度 × 同层」内部**起作用：分数高的
+ *    提前，`score <= `[CorrectionFeedback.HIDE_SCORE] 的纠错行不再显示（引擎高亮行豁免，
+ *    整屏都是纠错行时不隐藏）。L0 不动、组间顺序不动（见 [CandidateLayering.apply] 的
  *    `scores` 参数）。空快照等价于没有这个功能。
  * 3. 生僻字后置 —— [Rules.rareDemotion]，稳定分区：常用在前、生僻在后，
- *    两段内部相对顺序不变；按层各做一次（层序不被生僻分区打乱）。
+ *    两段内部相对顺序不变；按「跨度 × 层」各做一次（组序不被生僻分区打乱）。
  * 4. 表情下限 —— 不在本类里，由调用方在 [apply] 之后接
  *    [CandidateOrdering.applyEmojiFloor]，即「过滤 → 分层 → 生僻 → 表情」。
  *
@@ -111,12 +114,17 @@ object CandidatePolicy {
      * @param rareDemotion 是否把含生僻字的候选稳定后置。
      * @param maxVisibleChars 候选可见字符数上限，由 [rulesFor] 按输入音节数算好；
      *   `0` 表示这次组合拿不到音节数，长度上界不生效（见 [inputSyllables]）。
+     * @param inputSyllables 本次输入的音节数，由 [rulesFor] 算好；跨度判定用它
+     *   （[CandidateLayering]）。`0` 表示拿不到，此时不判跨度（全部按整跨度）。
+     *   它与 [maxVisibleChars] **互相独立**：关掉长度上界（[LENGTH_BOUND_ENABLED]）不会
+     *   让跨度判定失效，反之亦然。
      */
     data class Rules(
         val chineseMode: Boolean = true,
         val simplified: Boolean = true,
         val rareDemotion: Boolean = true,
         val maxVisibleChars: Int = 0,
+        val inputSyllables: Int = 0,
     ) {
         companion object {
             /** 全部关闭；可选调用点的安全默认值。 */
@@ -139,16 +147,20 @@ object CandidatePolicy {
         traditional: Boolean,
     ): Rules {
         val chineseMode = isChineseComposition(schemaId, compositionInput, asciiMode)
+        // 音节数在**是否启用长度上界之前**算：跨度判定（[CandidateLayering]）要用它，
+        // 而长度上界是可以单独关掉的兜底开关。两者共用同一个来源，但互不依赖。
+        val syllables = if (chineseMode) inputSyllables(compositionInput) else 0
         return Rules(
             chineseMode = chineseMode,
             simplified = !traditional,
             rareDemotion = true,
             // 长度上界只在拼音组合态里成立：英文直出、中英混排与符号候选没有音节概念。
             maxVisibleChars = if (chineseMode && LENGTH_BOUND_ENABLED) {
-                inputSyllables(compositionInput) * MAX_VISIBLE_CHARS_PER_SYLLABLE
+                syllables * MAX_VISIBLE_CHARS_PER_SYLLABLE
             } else {
                 0
             },
+            inputSyllables = syllables,
         )
     }
 
@@ -240,10 +252,12 @@ object CandidatePolicy {
         // 整屏候选都被过滤时退回长度界内的列表：候选栏不该因为显示策略变成空白，引擎菜单
         // 里确实有东西可提交。这是兜底，正常菜单里汉字/符号总有一部分留下。
         if (filtered.isEmpty()) return bounded
-        // 分层呈现：L0 全部在前 → L1 → L2，层内保持引擎顺序（[CandidateLayering] 的契约）。
-        // 没有纠错行时它原样返回入参，所以绝大多数输入的菜单顺序一字不动。
-        // 有 `scores` 时顺序与可见性只在 L1/L2 层内被调整（反馈学习的落点）。
-        val layered = CandidateLayering.apply(filtered, scores, highlightedIndex)
+        // 分层呈现：整跨度(L0 → L1 → L2) ++ 部分跨度(同序)，组内保持引擎顺序
+        // （[CandidateLayering] 的契约）。没有纠错行也没有部分跨度行时它原样返回入参，
+        // 所以绝大多数输入的菜单顺序一字不动。
+        // 跨度判定用 rules.inputSyllables：拿不到音节数（=0）时整条规则不生效。
+        // 有 `scores` 时顺序与可见性只在组内被调整（反馈学习的落点）。
+        val layered = CandidateLayering.apply(filtered, scores, highlightedIndex, rules.inputSyllables)
         if (!rules.rareDemotion || !glyphs.isCommonAvailable) return layered
         return demoteRareWithinLayers(layered, glyphs)
     }
@@ -443,11 +457,12 @@ object CandidatePolicy {
     }
 
     /**
-     * 生僻后置，**按层各做一次**。
+     * 生僻后置，**按「跨度 × 层」各做一次**。
      *
-     * 层是硬契约（L0 全部在前），所以生僻分区不能跨层：否则 L1 里的常用行会被提到
-     * L0 的生僻行前面，把「纠错行永远在完全匹配之后」这条承诺破掉。每层内部照旧
-     * 「常用在前、生僻在后，两段各自保序」，与分层前的行为在只有 L0 时逐项相同。
+     * 跨度与层都是硬契约（整跨度全部在前，L0 全部在同跨度的纠错行之前），所以生僻分区
+     * 不能跨组：否则 L1 里的常用行会被提到 L0 的生僻行前面，或者部分跨度的常用行被提到
+     * 整跨度的生僻行前面，两条承诺同时破掉。每组内部照旧「常用在前、生僻在后，两段各自
+     * 保序」，与分层前的行为在只有一整组时逐项相同。
      */
     private fun demoteRareWithinLayers(
         items: List<IndexedCandidate>,
@@ -457,9 +472,10 @@ object CandidatePolicy {
         var changed = false
         var start = 0
         while (start < items.size) {
+            val span = items[start].span
             val layer = items[start].layer
             var end = start + 1
-            while (end < items.size && items[end].layer == layer) end++
+            while (end < items.size && items[end].span == span && items[end].layer == layer) end++
             val segment = items.subList(start, end)
             val demoted = demoteRare(segment, glyphs)
             if (demoted !== segment) changed = true

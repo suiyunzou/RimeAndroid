@@ -169,4 +169,174 @@ class CandidateLayeringTest : FunSpec({
         )
         texts(applied) shouldContainExactly listOf("work", "world", "word")
     }
+
+    // ---- 跨度（2026-12-10 回归）----
+    //
+    // 实测：`shurfa` 的纠错行 `输入法` 带上了 `⁣local:correction|shurfa|shū rù fǎ`，却被
+    // 5 条只覆盖 1 个音节的 `shu` 行（`数/书/术/📖/📚`，没有协议头、全判成 L0）从第 1 位
+    // 挤到第 5 位。修法不是给 L0 加例外，而是把**跨度**放到层之上：整跨度永远在前。
+
+    test("拼写：协议头第三段优先，纯拼音 comment 兜底，其它一律拿不到") {
+        CandidateLayering.spellingOf(correction("shurfa", "shū rù fǎ")) shouldBe "shū rù fǎ"
+        // 整段 comment 就是拼写（`spelling_hints` 的输出形态）。
+        CandidateLayering.spellingOf("shu") shouldBe "shu"
+        CandidateLayering.spellingOf("shū rù fǎ") shouldBe "shū rù fǎ"
+        CandidateLayering.spellingOf("ni'hao") shouldBe "ni'hao"
+        // 不是拼写：空、空白、汉字、标点、数字、超长。
+        CandidateLayering.spellingOf("") shouldBe null
+        CandidateLayering.spellingOf("   ") shouldBe null
+        CandidateLayering.spellingOf("输入法") shouldBe null
+        CandidateLayering.spellingOf("shu,ru") shouldBe null
+        CandidateLayering.spellingOf("123") shouldBe null
+        CandidateLayering.spellingOf("a".repeat(81)) shouldBe null
+    }
+
+    test("音节数：撇号与空格都算分隔，空串为 0") {
+        CandidateLayering.syllableCount("shu") shouldBe 1
+        CandidateLayering.syllableCount("shū rù fǎ") shouldBe 3
+        CandidateLayering.syllableCount("ni'hao'ma") shouldBe 3
+        CandidateLayering.syllableCount("ni  hao") shouldBe 2
+        CandidateLayering.syllableCount("'a'") shouldBe 1
+        CandidateLayering.syllableCount("") shouldBe 0
+        CandidateLayering.syllableCount("   ") shouldBe 0
+    }
+
+    test("跨度：拼写音节数少于输入音节数才是部分跨度，拿不到拼写一律整跨度") {
+        CandidateLayering.spanOf("shu", 3) shouldBe CandidateSpan.PARTIAL
+        CandidateLayering.spanOf("shū rù fǎ", 3) shouldBe CandidateSpan.FULL
+        // 音节「更多」也算整跨度：多余音节由长度上界管，不由跨度管。
+        CandidateLayering.spanOf("ni hao ma", 2) shouldBe CandidateSpan.FULL
+        // 没有拼写 → 整跨度（宁可不判）。
+        CandidateLayering.spanOf("", 3) shouldBe CandidateSpan.FULL
+        CandidateLayering.spanOf("输入法", 3) shouldBe CandidateSpan.FULL
+        // 拿不到输入音节数（0）→ 不判。
+        CandidateLayering.spanOf("shu", 0) shouldBe CandidateSpan.FULL
+    }
+
+    test("shurfa 回归：整跨度纠错行排在全部部分跨度行之前") {
+        // 夹具照抄实测菜单：5 条 `shu` 行（只覆盖 3 个音节里的 1 个）+ 1 条整跨度纠错行。
+        val items = listOf(
+            row("数", 0, "shu"),
+            row("书", 1, "shu"),
+            row("术", 2, "shu"),
+            row("📖", 3, "shu"),
+            row("📚", 4, "shu"),
+            row("输入法", 5, correction("shurfa", "shū rù fǎ")),
+        )
+        val out = CandidateLayering.apply(items, inputSyllables = 3)
+        texts(out) shouldContainExactly listOf("输入法", "数", "书", "术", "📖", "📚")
+        // 引擎下标不变，部分跨度内部仍是引擎顺序（不按长度/字形重排）。
+        indexes(out) shouldContainExactly listOf(5, 0, 1, 2, 3, 4)
+        out.map { it.span } shouldContainExactly listOf(
+            CandidateSpan.FULL,
+            CandidateSpan.PARTIAL,
+            CandidateSpan.PARTIAL,
+            CandidateSpan.PARTIAL,
+            CandidateSpan.PARTIAL,
+            CandidateSpan.PARTIAL,
+        )
+        out.first().layer shouldBe CandidateLayer.HEAVY
+        // 部分跨度一条都没被删掉。
+        out.size shouldBe items.size
+    }
+
+    test("复合排序：整跨度(L0→L1→L2) 全部在前，部分跨度内部也按 L0→L1→L2") {
+        val items = listOf(
+            row("熟", 0, correction("shurfa", "shu")), // 部分跨度 + L2（长度不同）
+            row("数", 1, "shu"), // 部分跨度 L0
+            row("输入法", 2, correction("shurfa", "shū rù fǎ")), // 整跨度 L2
+            row("珊瑚绒", 3, "shān hú róng"), // 整跨度 L0（拼写 3 音节 = 输入 3 音节）
+        )
+        val out = CandidateLayering.apply(items, inputSyllables = 3)
+        texts(out) shouldContainExactly listOf("珊瑚绒", "输入法", "数", "熟")
+        indexes(out) shouldContainExactly listOf(3, 2, 1, 0)
+        out.map { it.layer } shouldContainExactly listOf(
+            CandidateLayer.EXACT,
+            CandidateLayer.HEAVY,
+            CandidateLayer.EXACT,
+            CandidateLayer.HEAVY,
+        )
+        out.map { it.span } shouldContainExactly listOf(
+            CandidateSpan.FULL,
+            CandidateSpan.FULL,
+            CandidateSpan.PARTIAL,
+            CandidateSpan.PARTIAL,
+        )
+    }
+
+    test("部分跨度仍可层内学习：分数只在「同跨度 × 同层」内部调序") {
+        val boosted = correction("shurfa", "shurfo") // 同长单字母替换 → L1；1 音节 → 部分
+        val neutral = correction("shurfa", "shurfx") // 同上
+        val items = listOf(
+            row("输入法", 0, correction("shurfa", "shū rù fǎ")), // 整跨度 L2
+            row("甲", 1, neutral),
+            row("乙", 2, boosted),
+        )
+        val scores = CorrectionFeedbackScores.ofScores(
+            mapOf(CorrectionFeedback.pairOf(boosted)!! to 3.0),
+        )
+        val out = CandidateLayering.apply(items, scores, inputSyllables = 3)
+        // 整跨度行一动不动的排在第一；两条部分跨度 L1 行按学习分数调序（乙 > 甲）。
+        texts(out) shouldContainExactly listOf("输入法", "乙", "甲")
+        indexes(out) shouldContainExactly listOf(0, 2, 1)
+    }
+
+    test("拿不到拼写、拿不到音节数的行都不降组") {
+        // 没有拼写（空注释 / 汉字注释 / 数字注释 / 带标点的注释）→ 整跨度 → 不降组。
+        val noSpelling = listOf(
+            row("工作", 0),
+            row("输入法", 1, "输入法"),
+            row("3", 2, "12"),
+            row("C++", 3, "c++"),
+        )
+        CandidateLayering.apply(noSpelling, inputSyllables = 3).shouldBeSameInstanceAs(noSpelling)
+        // 一条没有拼写的行仍排在部分跨度行之前（它就是整跨度）。
+        val mixed = listOf(row("数", 0, "shu"), row("工作", 1))
+        texts(CandidateLayering.apply(mixed, inputSyllables = 3)) shouldContainExactly
+            listOf("工作", "数")
+        // 拿不到输入音节数时整条跨度规则不生效：原样返回。
+        val partials = listOf(row("数", 0, "shu"), row("输入法", 1))
+        CandidateLayering.apply(partials, inputSyllables = 0).shouldBeSameInstanceAs(partials)
+    }
+
+    test("长度上界与跨度判定互不影响（两条规则各自独立开关）") {
+        val rules = CandidatePolicy.rulesFor(
+            "wanxiang", "shu'r'fa", asciiMode = false, traditional = false,
+        )
+        rules.inputSyllables shouldBe 3
+        rules.maxVisibleChars shouldBe 3
+        val items = listOf(
+            row("数", 0, "shu"),
+            row("输入法", 1, correction("shurfa", "shū rù fǎ")),
+        )
+        // 只关长度上界：跨度判定照常生效。
+        texts(
+            CandidatePolicy.apply(items, rules.copy(maxVisibleChars = 0), CandidateGlyphs.EMPTY),
+        ) shouldContainExactly listOf("输入法", "数")
+        // 只关跨度（拿不到音节数）：顺序退回引擎原序，长度上界仍然保留。
+        texts(
+            CandidatePolicy.apply(items, rules.copy(inputSyllables = 0), CandidateGlyphs.EMPTY),
+        ) shouldContainExactly listOf("数", "输入法")
+        // 两个都在：结果与「只关长度上界」相同（跨度不改变长度上界的判定，反之亦然）。
+        texts(CandidatePolicy.apply(items, rules, CandidateGlyphs.EMPTY)) shouldContainExactly
+            listOf("输入法", "数")
+    }
+
+    test("生僻后置不跨跨度组：整跨度的生僻行仍排在部分跨度的常用行之前") {
+        val glyphs = CandidateGlyphs(common = CandidateGlyphs.parseCommon("数书术"))
+        val items = listOf(
+            row("数", 0, "shu"), // 部分跨度，常用
+            row("磬", 1), // 整跨度（没有拼写），生僻
+            row("书", 2, "shu"), // 部分跨度，常用
+        )
+        val rules = CandidatePolicy.Rules(
+            chineseMode = false,
+            simplified = false,
+            rareDemotion = true,
+            maxVisibleChars = 0,
+            inputSyllables = 3,
+        )
+        texts(CandidatePolicy.apply(items, rules, glyphs)) shouldContainExactly
+            listOf("磬", "数", "书")
+    }
 })
