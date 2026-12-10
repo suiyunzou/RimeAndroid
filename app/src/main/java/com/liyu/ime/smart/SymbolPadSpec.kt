@@ -2,31 +2,34 @@
 package com.liyu.ime.smart
 
 /**
- * 26 键符号页（`#+=` / 「符号」键打开）的键位与页面定义。
+ * 26 键符号页（`123` / 九宫格「符号」键打开）的键位与页面定义。
  *
- * 页面就是参考图那台「整键盘」：顶部一条常用标点条（占候选栏格位，不增高），下面四行
- * 键帽，与 26 键同高、同左右边距、同圆角与行缝：
- * ```
- * 1   2   3   4   5   6   7   8   9   0      十键等分整行
- * -   /   :   ~   (   )   …   @   “   ”      十键等分整行
- * 符号   。   ，   、   ？   ！   .   ⌫        八键等分整行（符号 / ⌫ 各 1.2 格）
- * ←   😊   12/34   空格   换行                按权重等分整行
- * ```
- * （每行都从左边距铺到右边距，行内不出现宽度不同的多余空档。）
+ * 这个窗口有两个页面态（[SymbolPadMode]）：
+ *  - **HOME**：参考图那台混合数字/符号页，顶部常用标点条 + 四行键帽——数字行、符号行、
+ *    标点/功能行（`符号 。 ， 、 ？ ！ . ⌫`）与底行（`← 😊 12/34 空格 换行`）。
+ *  - **DETAIL**：微信输入法的详细符号页，顶部标点条 + 三行符号 + 底部分类栏：
+ *    ```
+ *    第 1 行  10 个符号，十键等分
+ *    第 2 行  10 个符号，十键等分
+ *    第 3 行  123 + 最多 7 个符号 + ⌫，按权重铺满整行
+ *    分类栏   ← 与 11 个分类图标，等分整行
+ *    ```
  *
- * 第三行只有八个键，**按权重把整行铺满**，不再沿用十键标准宽：`符号` 与 `⌫` 各 1.2 格、
- * 六个标点各 1 格（参考图实测 `符号`:`标点`:`⌫` = 135:113:135 px，比例 1.19）。此前这一行
- * 用十键标准宽，`⌫` 之前会空出约 156 px 的一段，看起来像一块空键。
- *
- * 为什么自绘：同一行里「符号」比标点宽、⌫ 比标点略宽、空格吃掉剩余宽度，主题的等宽网格
+ * 为什么自绘：同一行里 `符号` 比标点宽、`⌫` 比标点略宽、空格吃掉剩余宽度，主题的等宽网格
  * 表达不了；这里是唯一一份几何，实机 [SymbolPadView] 与设置预览共用同一套权重。
  *
- * 分类（标点/数字/数学/箭头/图形/拉丁/字体）不再另开一套无键帽网格：点「符号」键把页面
- * 切成分类页——第一行是「‹ + 七个分类 + ⌫」，下面两行是该分类的符号，底行不变。旧的
- * 四列网格（`ExtendedSymbolsWindow` / `SymbolPageGrid`）随这次改版退休，不并存。
+ * 分类内容与屏来自随包符号数据（[SymbolCategoryCatalog]），分类只走 DETAIL 的底栏与二级
+ * 胶囊；旧的「点符号 → 整页切成 ‹ + 七个分类」页面已删除，不再并存。
  *
  * 纯数据，不碰 Android，因此可以直接单测。
  */
+
+/** 符号页的两个页面态：`HOME` 是 123 打开的混合页，`DETAIL` 是新的详细符号页。 */
+enum class SymbolPadMode {
+    HOME,
+    DETAIL,
+}
+
 enum class SymbolPadKind {
     /** 上屏 [SymbolPadKey.text]。 */
     COMMIT,
@@ -37,29 +40,36 @@ enum class SymbolPadKind {
     /** 回 26 键字母页。 */
     LETTERS,
 
-    /** 表情页。 */
+    /** 表情页（仅 HOME）。 */
     EMOJI,
 
-    /** 九宫格数字面板（26 键 123 打开的那一页）。 */
+    /** 九宫格数字面板：HOME 的 `12/34` 与 DETAIL 第三行的 `123`。 */
     NUMBERS,
 
-    /** 空格。 */
+    /** 空格（仅 HOME）。 */
     SPACE,
 
-    /** 回车（长按换行）。 */
+    /** 回车（仅 HOME；长按换行）。 */
     ENTER,
 
-    /** 首页的「符号」键：进分类页。 */
-    SYMBOL_CATEGORY,
+    /** HOME 的「符号」键：打开详细符号页。 */
+    DETAIL,
 
-    /** 分类页里的分类键，目标分类 id 放在 [SymbolPadKey.text]。 */
+    /** DETAIL 底栏分类：切到 [SymbolPadKey.text] 指的分类。 */
     CATEGORY,
 
-    /** 分类页左上角的「‹」：回符号首页。 */
-    HOME,
+    /** DETAIL 底栏「最近使用」：键面画线稿时钟，切到最近使用分类。 */
+    RECENT,
+
+    /** DETAIL 二级胶囊：切到 [SymbolPadKey.text] 指的屏。 */
+    SCREEN,
 }
 
-/** 符号页上的一个键。 */
+/**
+ * 符号页上的一个键。
+ *
+ * [label] 是键面字形；[text] 对上屏键是提交内容，对分类/胶囊键是目标 id。
+ */
 data class SymbolPadKey(
     val kind: SymbolPadKind,
     val label: String,
@@ -86,48 +96,58 @@ data class SymbolPadRow(
     val size: Int get() = keys.size
 }
 
-/** 一页符号键盘。 */
+/**
+ * 一页符号键盘。
+ *
+ * HOME 只有 [rows]（四行键帽）；DETAIL 的 [rows] 是三行符号，底栏在 [categoryBar]，
+ * 二级胶囊在 [screens]。分类栏与胶囊不占行，由几何单独排。
+ */
 data class SymbolPadPage(
+    val mode: SymbolPadMode,
     val rows: List<SymbolPadRow>,
-    /** 分类页当前选中的分类 id；首页为 `null`。 */
-    val categoryId: String? = null,
-    /** 分类页当前第几屏（从 0 起）；首页恒为 0。 */
-    val pageIndex: Int = 0,
-    /** 分类页这个分类共有几屏；首页恒为 1。 */
-    val pageCount: Int = 1,
+    /** DETAIL 底栏：`←` 与各分类图标；HOME 为空。 */
+    val categoryBar: List<SymbolPadKey> = emptyList(),
+    /** DETAIL 当前选中的分类 id；HOME 为 `null`。 */
+    val selectedCategoryId: String? = null,
+    /** DETAIL 当前第几屏（从 0 起）。 */
+    val screenIndex: Int = 0,
+    /** DETAIL 当前分类共有几屏；少于两屏时点分类图标不弹胶囊。 */
+    val screenCount: Int = 0,
+    /** DETAIL 展开的二级胶囊：每屏一个键，`text` 是屏序号；空表示收起。 */
+    val screens: List<SymbolPadKey> = emptyList(),
+    /** DETAIL 内容为空时的提示（最近使用还没有历史）；空字符串表示不画。 */
+    val emptyHint: String = "",
 ) {
-    val isHome: Boolean get() = categoryId == null
+    val isHome: Boolean get() = mode == SymbolPadMode.HOME
+
+    val isDetail: Boolean get() = mode == SymbolPadMode.DETAIL
 
     operator fun get(row: Int): SymbolPadRow = rows[row]
 }
 
 object SymbolPadSpec {
     /**
-     * 第三行里 `符号` 与 `⌫` 相对标点的宽度倍数。
+     * 第三行里 `123` / `⌫` 相对符号的宽度倍数。
      *
      * 参考图实测 `符号` 135 px、标点 113 px、`⌫` 135 px，比例 1.19 ≈ 1.2；这两个键也是
      * 整行唯一比标点宽的格子，再大就会出现「一个键顶两个」的宽窄不均。
      */
     const val FUNCTION_KEY_WEIGHT: Float = 1.2f
 
-    /** 分类页第一行承载的分类，顺序即参考图的分类顺序。 */
-    val CATEGORY_IDS: List<String> =
-        listOf("punctuation", "numbers", "math", "arrows", "shapes", "latin", "fonts")
-
-    /** 分类页一屏最多放 20 个符号（两行十列）。 */
-    const val CATEGORY_SYMBOLS = 20
-
-    /** 分类页第一行 / 符号行的键数。 */
+    /** HOME / DETAIL 前两行的键数。 */
     const val SYMBOL_ROW_SIZE = 10
 
+    /** DETAIL 第三行 `123` 与 `⌫` 之间至少留几个符号格（参考图是 6）。 */
+    const val DETAIL_TAIL_SLOTS = 6
+
     /**
-     * 底行：← / 😊 / 12/34 / 空格 / 换行。
+     * HOME 底行：← / 😊 / 12/34 / 空格 / 换行。
      *
      * 权重按参考图的相对宽度取整：← 与 26 键的 123 同宽，空格吃掉剩余宽度，回车与 26 键
      * 回车比例一致。实测 26 键底行约为 1.5 : 1.5 : 4.5 : 1.85，这里把表情与 12/34 收窄一点，
      * 让回字母页那一格保持最显眼。
      */
-    private val bottomRow: SymbolPadRow = SymbolPadRow(
+    private val homeBottomRow: SymbolPadRow = SymbolPadRow(
         weights = listOf(1.5f, 1.2f, 1.1f, 4.5f, 1.9f),
         keys = listOf(
             // 键面画线稿返回箭头（ReferenceBackIcon），标签只作无障碍与技术回退。
@@ -141,10 +161,13 @@ object SymbolPadSpec {
 
     private fun commit(label: String) = SymbolPadKey(SymbolPadKind.COMMIT, label, label)
 
+    private fun blank() = SymbolPadKey(SymbolPadKind.COMMIT, "")
+
     private fun row(vararg keys: SymbolPadKey) = SymbolPadRow(List(keys.size) { 1f }, keys.toList())
 
-    /** 符号首页：数字行 + 符号行 + 标点/功能行 + 底行。 */
+    /** 混合页：数字行 + 符号行 + 标点/功能行 + 底行。 */
     val HOME: SymbolPadPage = SymbolPadPage(
+        mode = SymbolPadMode.HOME,
         rows = listOf(
             row(*"1234567890".map { commit(it.toString()) }.toTypedArray()),
             row(*listOf("-", "/", ":", "~", "(", ")", "…", "@", "“", "”").map { commit(it) }.toTypedArray()),
@@ -161,7 +184,7 @@ object SymbolPadSpec {
                     FUNCTION_KEY_WEIGHT,
                 ),
                 keys = listOf(
-                    SymbolPadKey(SymbolPadKind.SYMBOL_CATEGORY, "符号"),
+                    SymbolPadKey(SymbolPadKind.DETAIL, "符号"),
                     commit("。"),
                     commit("，"),
                     commit("、"),
@@ -171,7 +194,7 @@ object SymbolPadSpec {
                     SymbolPadKey(SymbolPadKind.DELETE, "⌫"),
                 ),
             ),
-            bottomRow,
+            homeBottomRow,
         ),
     )
 
@@ -182,93 +205,103 @@ object SymbolPadSpec {
             .mapTo(LinkedHashSet()) { it.text }
     }
 
-    /** 一个分类：名字与它当前一屏能放下的符号。 */
-    data class Category(
-        val id: String,
-        val label: String,
-        val symbols: List<String>,
-    )
-
     /**
-     * 分类页要展示的七个家族。
+     * 详细符号页：三行符号 + 底部分类栏，按 [selectedId] 与第 [screenIndex] 屏组装。
      *
-     * 数据来自随包符号目录（[ReferenceSymbolCatalog]）；目录读不出来时它自己会退回内置的
-     * 标点/数字/数学三族，分类页照常打得开，不会出现空行。
+     * 分类不存在（资产缺失、未知 id）时退回第一个分类；[categories] 为空时只留 `←`，
+     * 页面显示提示而不是崩。屏序号越界会被夹到有效范围，滑到边界不重建版式。
      */
-    fun categories(groups: List<ReferenceSymbolCatalog.Group>): List<Category> =
-        CATEGORY_IDS.mapNotNull { id -> groups.firstOrNull { it.id == id } }
-            .map { group ->
-                Category(
-                    id = group.id,
-                    label = group.label,
-                    // 一个家族的符号不止一屏：按目录页序拼起来（标点/数字/数学的第一页是
-                    // 「常用」页，ReferenceSymbolCatalog 保证），分类页左右滑动一屏一屏看。
-                    symbols = group.pages.asSequence()
-                        .flatMap { it.symbols.asSequence() }
-                        .distinct()
-                        .toList(),
-                )
-            }
-
-    /** 一个分类共有几屏（每屏 [CATEGORY_SYMBOLS] 个符号，至少 1 屏）。 */
-    fun categoryPageCount(groups: List<ReferenceSymbolCatalog.Group>, categoryId: String?): Int {
-        val category = categories(groups).firstOrNull { it.id == categoryId } ?: return 1
-        return ((category.symbols.size + CATEGORY_SYMBOLS - 1) / CATEGORY_SYMBOLS).coerceAtLeast(1)
+    fun detailPage(
+        categories: List<SymbolCategory>,
+        selectedId: String?,
+        screenIndex: Int = 0,
+        screensOpen: Boolean = false,
+    ): SymbolPadPage {
+        // 未知 id（资产换名、调用方打错）退回初始分类，而不是第一个——第一个是最近使用，
+        // 历史为空时那会是一页空态，看起来像符号页坏了。
+        val selected = categories.indexOfFirst { it.id == selectedId }.takeIf { it >= 0 }
+            ?: categories.indexOfFirst { it.id == SymbolCategoryCatalog.INITIAL_ID }.takeIf { it >= 0 }
+            ?: 0
+        val category = categories.getOrNull(selected)
+        val screens = category?.screens.orEmpty()
+        val index = screenIndex.coerceIn(0, (screens.size - 1).coerceAtLeast(0))
+        val symbols = screens.getOrNull(index)?.symbols.orEmpty()
+        return SymbolPadPage(
+            mode = SymbolPadMode.DETAIL,
+            rows = detailRows(symbols),
+            categoryBar = categoryBar(categories),
+            selectedCategoryId = category?.id,
+            screenIndex = index,
+            screenCount = screens.size,
+            screens = if (screensOpen && screens.size > 1) {
+                screens.mapIndexed { screen, item ->
+                    SymbolPadKey(SymbolPadKind.SCREEN, item.label, screen.toString())
+                }
+            } else {
+                emptyList()
+            },
+            emptyHint = when {
+                symbols.isNotEmpty() -> ""
+                category?.id == SymbolCategoryCatalog.RECENT_ID -> "暂无最近使用"
+                category == null -> "符号数据缺失"
+                else -> "暂无符号"
+            },
+        )
     }
 
-    /**
-     * 分类页：第一行「‹ + 分类 + ⌫」，下面两行是该分类第 [pageIndex] 屏的符号，底行与首页相同。
-     *
-     * 符号多于一屏时左右滑动换屏（[SymbolPadPage.pageCount] 给出手势的边界）。
-     */
-    fun categoryPage(
-        groups: List<ReferenceSymbolCatalog.Group>,
-        categoryId: String?,
-        pageIndex: Int = 0,
-    ): SymbolPadPage {
-        val categories = categories(groups)
-        val current = categories.firstOrNull { it.id == categoryId } ?: categories.firstOrNull()
-        val symbols = current?.symbols.orEmpty()
-        val pageCount = categoryPageCount(groups, current?.id)
-        val index = pageIndex.coerceIn(0, pageCount - 1)
-        val visible = symbols.drop(index * CATEGORY_SYMBOLS)
-        val head = mutableListOf(SymbolPadKey(SymbolPadKind.HOME, "‹"))
-        val weights = mutableListOf(FUNCTION_KEY_WEIGHT)
+    private fun categoryBar(categories: List<SymbolCategory>): List<SymbolPadKey> = buildList {
+        add(SymbolPadKey(SymbolPadKind.LETTERS, "←"))
         categories.forEach { category ->
-            head += SymbolPadKey(SymbolPadKind.CATEGORY, category.label, category.id)
-            weights += 1f
+            add(
+                SymbolPadKey(
+                    kind = if (category.id == SymbolCategoryCatalog.RECENT_ID) {
+                        SymbolPadKind.RECENT
+                    } else {
+                        SymbolPadKind.CATEGORY
+                    },
+                    label = category.icon,
+                    text = category.id,
+                ),
+            )
         }
-        head += SymbolPadKey(SymbolPadKind.DELETE, "⌫")
-        weights += FUNCTION_KEY_WEIGHT
-        return SymbolPadPage(
-            rows = listOf(
-                // 分类键行也是九个键铺满整行（‹ 与 ⌫ 各 1.2 格），不额外插空位。
-                SymbolPadRow(weights, head),
-                symbolRow(visible, 0),
-                symbolRow(visible, SYMBOL_ROW_SIZE),
-                bottomRow,
+    }
+
+    /** 三行符号：前两行各十格，第三行 `123 + 尾巴 + ⌫`。 */
+    private fun detailRows(symbols: List<String>): List<SymbolPadRow> {
+        val tail = symbols.drop(SYMBOL_ROW_SIZE * 2)
+        // 27 行的数据文件（假名、部首…）第三行多一个符号格，其余屏仍是 6 格。
+        val slots = maxOf(DETAIL_TAIL_SLOTS, tail.size)
+        return listOf(
+            symbolRow(symbols, 0),
+            symbolRow(symbols, SYMBOL_ROW_SIZE),
+            SymbolPadRow(
+                weights = listOf(FUNCTION_KEY_WEIGHT) + List(slots) { 1f } + FUNCTION_KEY_WEIGHT,
+                keys = buildList {
+                    add(SymbolPadKey(SymbolPadKind.NUMBERS, "123"))
+                    repeat(slots) { offset ->
+                        add(if (offset < tail.size) commit(tail[offset]) else blank())
+                    }
+                    add(SymbolPadKey(SymbolPadKind.DELETE, "⌫"))
+                },
             ),
-            categoryId = current?.id,
-            pageIndex = index,
-            pageCount = pageCount,
         )
     }
 
     /** 第 [start] 个符号起的十格；不足十格用空键补齐，保持整行等宽不塌缩。 */
     private fun symbolRow(symbols: List<String>, start: Int): SymbolPadRow {
         val keys = (0 until SYMBOL_ROW_SIZE).map { offset ->
-            val index = start + offset
-            if (index < symbols.size) commit(symbols[index]) else SymbolPadKey(SymbolPadKind.COMMIT, "")
+            symbols.getOrNull(start + offset)?.let(::commit) ?: blank()
         }
         return SymbolPadRow(List(SYMBOL_ROW_SIZE) { 1f }, keys)
     }
 }
 
 /**
- * 符号页的几何：四行等高，每行按权重铺满左右边距之间。
+ * 符号页的几何：HOME 四行等高；DETAIL 三行符号 + 一条分类栏。
  *
- * 边距、行缝、圆角全部取 26 键参考几何（[ReferenceQwertyGeometry]），所以符号页与字母页
- * 的左右边距、行距逐像素一致；四行合计 = 键盘正文高度，不会把键盘顶高。
+ * DETAIL 的分类栏比符号行矮（参考图实测 97 / 122 ≈ 0.8 行），三行符号加上这条栏正好等于
+ * 整块正文高度，所以两页总高一致，键盘不会因为换页变高变矮。边距、行缝、圆角全部取
+ * 26 键参考几何（[ReferenceQwertyGeometry]），左右边距与字母页逐像素一致。
  *
  * 纯数据，可在 JVM 单测里直接验算。
  */
@@ -289,11 +322,21 @@ class SymbolPadGeometry(
     val gapX: Float = ReferenceQwertyGeometry.GAP_X * density
     val gapY: Float = ReferenceQwertyGeometry.GAP_Y * density
 
-    /** 一行占的纵向步进；四行正好是整页正文。 */
-    val rowPitch: Float = height / ROWS
+    /** DETAIL 的符号行步进：三行符号加一条分类栏正好是整块正文高度。 */
+    private val detailPitch: Float = height / (CONTENT_ROWS + CATEGORY_BAR_RATIO)
+
+    /** 一行占的纵向步进；HOME 是正文 / 4，DETAIL 是正文 / (3 + 0.8)。 */
+    fun pitch(page: SymbolPadPage): Float = if (page.isHome) height / HOME_ROWS else detailPitch
 
     /** 键帽可见高度：一行步进减掉行缝，与 26 键的 capHeight 同一算法。 */
-    val capHeight: Float = (rowPitch - gapY).coerceAtLeast(0f)
+    fun capHeight(page: SymbolPadPage): Float = (pitch(page) - gapY).coerceAtLeast(0f)
+
+    /** DETAIL 分类栏的高度。 */
+    fun barHeight(page: SymbolPadPage): Float = if (page.isHome) 0f else detailPitch * CATEGORY_BAR_RATIO
+
+    /** DETAIL 符号区的高度（三行）；HOME 是整块正文。 */
+    fun contentHeight(page: SymbolPadPage): Float =
+        if (page.isHome) height else detailPitch * CONTENT_ROWS
 
     private val inner: Float = (width - edge * 2).coerceAtLeast(0f)
 
@@ -307,37 +350,155 @@ class SymbolPadGeometry(
         // 也就不会在行尾留出一段像空键的洞。
         val unit = if (count > 1) (inner - gapX * (count - 1)) / total else inner
         var x = edge
-        val top = index * rowPitch + gapY / 2f
+        val top = index * pitch(page) + gapY / 2f
+        val cap = capHeight(page)
         return row.weights.map { weight ->
             val keyWidth = unit * weight
-            NumberPadBox(x, top, x + keyWidth, top + capHeight).also { x += keyWidth + gapX }
+            NumberPadBox(x, top, x + keyWidth, top + cap).also { x += keyWidth + gapX }
         }
     }
 
-    /** 落在哪一格；空隙、页外与空键返回 `null`。 */
+    /**
+     * 底栏格：等分整行、格与格之间不留缝。
+     *
+     * 图标自己水平居中，格子本身不可见，所以不需要 26 键那套键缝；等分才能让 12 个分类
+     * 从左边距一直铺到右边距，行尾不留空档。
+     */
+    fun barCells(count: Int): List<NumberPadBox> {
+        if (count <= 0) return emptyList()
+        val cellWidth = inner / count
+        val top = detailPitch * CONTENT_ROWS
+        return (0 until count).map { index ->
+            NumberPadBox(edge + index * cellWidth, top, edge + (index + 1) * cellWidth, height)
+        }
+    }
+
+    /**
+     * 二级胶囊：以选中分类那一格的水平中心为锚，整条夹在左右边距之间。
+     *
+     * 胶囊条浮在分类栏上方（盖住第三行键帽的下沿），高度是分类栏的 0.62；屏数多时按可用
+     * 宽度收窄，不会顶出键盘。
+     */
+    fun screenChips(page: SymbolPadPage): List<NumberPadBox> {
+        val count = page.screens.size
+        if (count == 0) return emptyList()
+        val anchor = page.categoryBar
+            .indexOfFirst { it.kind != SymbolPadKind.LETTERS && it.text == page.selectedCategoryId }
+            .coerceAtLeast(0)
+        val center = barCells(page.categoryBar.size).getOrNull(anchor)?.centerX
+            ?: (width / 2f)
+        val gap = CHIP_GAP_DP * density
+        val padding = CHIP_PADDING_DP * density
+        val available = (inner - padding * 2).coerceAtLeast(1f)
+        val chipWidth = minOf(CHIP_WIDTH_DP * density, (available - gap * (count - 1)) / count)
+            .coerceAtLeast(1f)
+        val total = chipWidth * count + gap * (count - 1)
+        val lower = edge + padding
+        val upper = (width - edge - padding - total).coerceAtLeast(lower)
+        val left = (center - total / 2f).coerceIn(lower, upper)
+        val bottom = contentHeight(page) - gapY * .25f
+        val top = bottom - barHeight(page) * CHIP_HEIGHT_RATIO
+        return (0 until count).map { index ->
+            val x = left + index * (chipWidth + gap)
+            NumberPadBox(x, top, x + chipWidth, bottom)
+        }
+    }
+
+    /**
+     * 二级胶囊条的外框（含内缩与半格上下留白）；收起时为空。
+     *
+     * 命中时先把整条算作菜单区域：点在胶囊之间的缝或条底上不该穿透到下面的符号键，
+     * 否则弹着胶囊点时按会误上屏。
+     */
+    fun screenChipPill(page: SymbolPadPage): NumberPadBox? {
+        val chips = screenChips(page)
+        if (chips.isEmpty()) return null
+        val padding = CHIP_PADDING_DP * density
+        return NumberPadBox(
+            chips.first().left - padding,
+            chips.first().top - padding * .5f,
+            chips.last().right + padding,
+            chips.last().bottom + padding * .5f,
+        )
+    }
+
+    /** 落在哪里：符号键、底栏格、二级胶囊；空隙、页外与空键返回 `null`。 */
     fun hit(page: SymbolPadPage, x: Float, y: Float): SymbolPadHit? {
         if (x < 0f || y < 0f || x >= width || y >= height) return null
-        val rowIndex = (y / rowPitch).toInt().coerceIn(0, ROWS - 1)
+        if (page.isDetail) {
+            val pill = screenChipPill(page)
+            if (pill != null && pill.contains(x, y)) {
+                screenChips(page).forEachIndexed { index, box ->
+                    if (box.contains(x, y)) return SymbolPadHit(SymbolPadZone.SUBMENU, index)
+                }
+                // 胶囊条的底色与缝：菜单自己吃掉这一下，不穿透到下面的符号键。
+                return SymbolPadHit(SymbolPadZone.SUBMENU, -1)
+            }
+            if (y >= contentHeight(page)) {
+                barCells(page.categoryBar.size).forEachIndexed { index, box ->
+                    if (box.contains(x, y)) return SymbolPadHit(SymbolPadZone.BAR, index)
+                }
+                return null
+            }
+        }
+        return contentHit(page, x, y)
+    }
+
+    private fun contentHit(page: SymbolPadPage, x: Float, y: Float): SymbolPadHit? {
+        val rowIndex = (y / pitch(page)).toInt().coerceIn(0, page.rows.size - 1)
         val boxes = row(page, rowIndex)
         boxes.forEachIndexed { column, box ->
             if (box.contains(x, y) && !page[rowIndex][column].isBlank()) {
-                return SymbolPadHit(rowIndex, column)
+                return SymbolPadHit(SymbolPadZone.CONTENT, rowIndex, column)
             }
         }
         return null
     }
 
-    /** 空键：分类页符号不足十格时占位用，不画也不吃触摸。 */
+    /** 空键：符号不足十格时占位用，不画也不吃触摸。 */
     private fun SymbolPadKey.isBlank(): Boolean = kind == SymbolPadKind.COMMIT && text.isEmpty()
 
     companion object {
-        /** 四行：数字 / 符号 / 标点功能 / 回字母页与空格回车。 */
-        const val ROWS = 4
+        /** HOME 的四行：数字 / 符号 / 标点功能 / 回字母页与空格回车。 */
+        const val HOME_ROWS = 4
+
+        /** DETAIL 的三行符号。 */
+        const val CONTENT_ROWS = 3
+
+        /** 分类栏高度相对一行符号的比例（参考图实测 97 / 122 ≈ 0.8）。 */
+        const val CATEGORY_BAR_RATIO = 0.8f
+
+        /** 二级胶囊条高度相对分类栏的比例。 */
+        const val CHIP_HEIGHT_RATIO = 0.62f
+
+        /** 一个胶囊的标称宽度（dp）；屏数多时按可用宽度收窄。 */
+        const val CHIP_WIDTH_DP = 40f
+
+        /** 胶囊之间的缝（dp）。 */
+        const val CHIP_GAP_DP = 2f
+
+        /** 胶囊条左右内缩（dp），让底色胶囊不顶到边距。 */
+        const val CHIP_PADDING_DP = 4f
 
         /** 键帽圆角：与 26 键参考几何同值（`ReferenceQwertyGeometry.RADIUS`）。 */
         const val CORNER_DP = ReferenceQwertyGeometry.RADIUS
     }
 }
 
-/** 符号页命中结果：行与列。 */
-data class SymbolPadHit(val row: Int, val column: Int)
+/** 命中区域：符号键、底栏、二级胶囊。 */
+enum class SymbolPadZone {
+    CONTENT,
+    BAR,
+    SUBMENU,
+}
+
+/**
+ * 符号页命中结果。
+ *
+ * [index] 对符号键是行号、对底栏与胶囊是格号；[column] 只有符号键用得上。
+ */
+data class SymbolPadHit(
+    val zone: SymbolPadZone,
+    val index: Int,
+    val column: Int = 0,
+)
