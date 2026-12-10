@@ -22,6 +22,7 @@ import com.liyu.core.CandidateContext
 import com.liyu.core.CandidateSelection
 import com.osfans.trime.core.Candidates
 import com.liyu.data.theme.ThemeScope
+import com.liyu.ime.candidates.CandidatePolicy
 import splitties.views.dsl.core.Ui
 import splitties.views.dsl.recyclerview.recyclerView
 
@@ -37,7 +38,18 @@ class PagedCandidatesUi(
 
     private var isHorizontal = true
 
-    private data class BoundCandidate(val candidate: CandidateProto, val selection: CandidateSelection?)
+    /**
+     * 一行绑定：条目、它的**页内下标**（与 `candidates.candidates` 同序同性）、以及点选上下文。
+     *
+     * 下标必须留在这里而不是用 `adapterPosition`：空内容行（见
+     * [com.liyu.ime.candidates.CandidatePolicy.visiblePositions]）不再进入列表，
+     * 位置与页内下标就不再相等；高亮判定与点选提交都只能按下标走。
+     */
+    private data class BoundCandidate(
+        val index: Int,
+        val candidate: CandidateProto,
+        val selection: CandidateSelection?,
+    )
 
     sealed class UiHolder(
         open val ui: Ui,
@@ -97,7 +109,7 @@ class PagedCandidatesUi(
                     is UiHolder.Candidate -> {
                         val bound = item ?: return
                         val candidate = bound.candidate
-                        holder.ui.update(candidate, position == candidates.highlighted)
+                        holder.ui.update(candidate, bound.index == candidates.highlighted)
                         holder.ui.root.setOnClickListener {
                             bound.selection?.let(onCandidateClick)
                         }
@@ -106,16 +118,24 @@ class PagedCandidatesUi(
                             true
                         }
                         holder.ui.root.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                            width = if (isHorizontal) WRAP_CONTENT else MATCH_PARENT
+                            // 自然宽度：竖排时旧的 MATCH_PARENT 把短候选也撑满整行，
+                            // 正文后面拖出一大片空白（见 PagedCandidateSizing）。
+                            width = if (PagedCandidateSizing.candidateFillsLine(isHorizontal)) MATCH_PARENT else WRAP_CONTENT
+                            // 竖排的容器是 `AlignItems.STRETCH`：条目自己声明 FLEX_START，
+                            // 才不会被拉伸到整列宽（短候选右侧又全是白）。横排保持容器默认的
+                            // 基线对齐，同一行的候选字压在一条基线上。
+                            alignSelf = if (isHorizontal) AlignItems.BASELINE else AlignItems.FLEX_START
                         }
                     }
 
                     is UiHolder.Pagination -> {
                         holder.ui.update(candidates)
                         holder.ui.root.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
-                            flexGrow = 1f
-                            width = if (isHorizontal) WRAP_CONTENT else MATCH_PARENT
-                            alignSelf = if (isHorizontal) AlignItems.CENTER else AlignItems.STRETCH
+                            // 只占自己的内容宽度：`flexGrow` 会让它吃掉行内剩余宽度，
+                            // 一页不满一行时箭头左边就是一条无内容的空档。
+                            flexGrow = PagedCandidateSizing.paginationFlexGrow()
+                            width = WRAP_CONTENT
+                            alignSelf = if (isHorizontal) AlignItems.CENTER else AlignItems.FLEX_START
                         }
                     }
                 }
@@ -161,11 +181,21 @@ class PagedCandidatesUi(
         }
         // Bind the response snapshot into each submitted item: an asynchronous list
         // diff must never pair an old visible row with a newer page/context.
-        candidatesAdapter.submitList(candidates.candidates.mapIndexed { index, candidate ->
-            BoundCandidate(candidate, context?.let {
-                CandidateSelection(index, candidate.text, it, candidates, comment = candidate.comment)
-            })
-        })
+        // 空内容候选（空串/纯空白/零宽字符）不进列表：这一页的下标是页内下标，只能借
+        // `CandidatePolicy` 的那一条规则，不能套 `apply` 的繁简/拉丁/生僻规则。
+        val positions = CandidatePolicy.visiblePositions(candidates.candidates.map { it.text })
+        candidatesAdapter.submitList(
+            positions.map { index ->
+                val candidate = candidates.candidates[index]
+                BoundCandidate(
+                    index = index,
+                    candidate = candidate,
+                    selection = context?.let {
+                        CandidateSelection(index, candidate.text, it, candidates, comment = candidate.comment)
+                    },
+                )
+            },
+        )
     }
 
     /** Re-binds visible rows so they re-render with the current scheme's colors. */

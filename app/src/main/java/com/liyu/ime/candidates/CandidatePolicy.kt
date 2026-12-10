@@ -26,9 +26,13 @@ package com.liyu.ime.candidates
  * 纯拉丁判定不依赖资产，照常生效。整屏都被过滤时退回原列表，候选栏不会因为显示
  * 策略变空白。任何情况下都不会抛异常。
  *
- * 分页模式（候选窗常显）不在本策略范围内：[popup.PagedCandidatesUi] 与
- * `com.liyu.ime.composition.CandidatesView` 的分页路径使用页内下标，与引擎
- * 菜单下标无关，本类不参与该路径。
+ * 「哪些行画得出来」这一条规则只有一份实现（[visiblePositions] / [hasVisibleText]），
+ * 三条显示路径全都走它：
+ * - 候选条：`CompactCandidateDelegate.publish` → [apply]；
+ * - 展开候选窗：`CandidatesPagingSource` → [apply]（引擎下标不变）；
+ * - 分页候选窗（[com.liyu.ime.candidates.popup.PagedCandidatesUi]，即常显/外接键盘的候选面板）→
+ *   [visiblePositions]。这条路径的候选下标是**页内下标**，与引擎菜单下标无关，
+ *   所以只借这一条规则，不套用繁简/拉丁/生僻等按下标语义工作的规则。
  */
 object CandidatePolicy {
     /**
@@ -89,9 +93,10 @@ object CandidatePolicy {
         // 先剔掉**没有任何可画内容**的候选（空串、纯空白、零宽/格式字符、独立组合记号）：
         // 它们在条上只会占出一格空白（宽度退到 `minimumWidth`），既点不出东西也认不出是什么。
         // 全被剔掉时直接返回空列表，不要走下面的「整屏过滤兜底」把空白放回来。
-        // 没有空内容行时不复制列表（规则全关的路径仍原样返回入参）。
-        val hasBlankRow = items.any { !hasVisibleText(it.candidate.text) }
-        val drawable = if (hasBlankRow) items.filter { hasVisibleText(it.candidate.text) } else items
+        // 规则本身只在 [visiblePositions] 里写一份，分页候选窗走同一个入口。
+        // 没有空内容行时不需要复制列表（规则全关的路径仍原样返回入参）。
+        val positions = visiblePositions(items.map { it.candidate.text })
+        val drawable = if (positions.size == items.size) items else positions.map { items[it] }
         if (drawable.isEmpty()) return drawable
         val filtered = if (!rules.chineseMode && !rules.simplified) {
             drawable
@@ -103,6 +108,29 @@ object CandidatePolicy {
         if (filtered.isEmpty()) return drawable
         if (!rules.rareDemotion || !glyphs.isCommonAvailable) return filtered
         return demoteRare(filtered, glyphs)
+    }
+
+    /**
+     * 文本列表里画得出字形的那些**原始下标**，顺序不变。
+     *
+     * 「空内容行不占格」这条规则就实现在这里，别处不要再写第二份：候选条的
+     * [apply]、展开窗的 `CandidatesPagingSource`、分页候选窗的
+     * [com.liyu.ime.candidates.popup.PagedCandidatesUi] 都从这一个入口拿结果。
+     *
+     * 分页候选窗的候选下标是**页内下标**（[com.liyu.core.CandidateSelection.page]），
+     * 所以那条路径不能用 [apply]——它要的是「保留哪些下标」，不是新的
+     * [IndexedCandidate] 列表。
+     *
+     * 没有空内容行时返回 `texts.indices`（每个位置都保留）；一行都没有时返回空列表。
+     * 引擎高亮行也照删：空内容行不占格，空格提交仍按引擎下标走（与 [apply] 一致）。
+     */
+    fun visiblePositions(texts: List<String>): List<Int> {
+        if (texts.all { hasVisibleText(it) }) return texts.indices.toList()
+        val kept = ArrayList<Int>(texts.size)
+        for (index in texts.indices) {
+            if (hasVisibleText(texts[index])) kept += index
+        }
+        return kept
     }
 
     /**

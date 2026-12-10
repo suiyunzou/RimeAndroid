@@ -272,6 +272,34 @@ class CandidatePolicyTest : FunSpec({
             .shouldBeSameInstanceAs(items)
     }
 
+    test("D 分页路径：visiblePositions 返回保留下来的页内下标") {
+        // 分页候选窗的候选下标是页内下标（CandidateSelection.page），空内容行删掉后
+        // 位置与下标不再相等，所以这条路径只能拿「保留哪些下标」，不能拿新列表。
+        CandidatePolicy.visiblePositions(listOf("窝", "", "我气", " ", "窝气")) shouldContainExactly
+            listOf(0, 2, 4)
+    }
+
+    test("D 分页路径：没有空内容行时一个下标都不丢") {
+        CandidatePolicy.visiblePositions(listOf("窝", "我气", "work")) shouldContainExactly listOf(0, 1, 2)
+        CandidatePolicy.visiblePositions(emptyList()) shouldBe emptyList()
+    }
+
+    test("D 分页路径：整页都是空内容时返回空下标表（箭头行仍由视图自己补）") {
+        CandidatePolicy.visiblePositions(listOf("", " ", "\u200b", "\u3000\ufe0f")) shouldBe emptyList()
+    }
+
+    test("D 分页路径与候选条共用同一条空内容规则") {
+        val texts = listOf("窝", "\u200d", "我气", "\u0301", "窝气")
+        val positions = CandidatePolicy.visiblePositions(texts)
+        val strip = CandidatePolicy.apply(
+            texts.mapIndexed { index, text -> row(text, index) },
+            CandidatePolicy.Rules.NONE,
+            glyphs,
+        )
+        indexes(strip) shouldContainExactly positions
+        texts(strip) shouldContainExactly positions.map { texts[it] }
+    }
+
     test("过滤不丢引擎下标：collect 传入的 start 仍决定 index") {
         val context = CandidateContext(CompositionProto(preedit = "wo"), "wanxiang")
         val collected = CandidateDeduplicator.collect(

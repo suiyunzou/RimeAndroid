@@ -7,6 +7,7 @@ package com.liyu.ime.candidates.unrolled.window
 
 import android.view.Gravity
 import android.view.ViewGroup
+import androidx.core.view.updateLayoutParams
 import androidx.transition.Slide
 import androidx.transition.Transition
 import com.google.android.flexbox.AlignItems
@@ -36,7 +37,9 @@ class FlexboxUnrolledCandidateWindow(di: DI) : BaseUnrolledCandidateWindow(di) {
             ): CandidateViewHolder = super.onCreateViewHolder(parent, viewType).apply {
                 itemView.apply {
                     minimumWidth = dp(40)
-                    val itemHeight = dp(theme.style.run { candidateViewHeight + commentHeight })
+                    // 创建时先按**正文一格**定高；真正的行高在 onBindViewHolder 里按
+                    // 「这一枚是否画出了注释」重算（见 CandidateRowHeight）。
+                    val itemHeight = dp(theme.style.candidateViewHeight)
                     layoutParams =
                         FlexboxLayoutManager
                             .LayoutParams(wrapContent, itemHeight)
@@ -55,6 +58,14 @@ class FlexboxUnrolledCandidateWindow(di: DI) : BaseUnrolledCandidateWindow(di) {
                 position: Int,
             ) {
                 super.onBindViewHolder(holder, position)
+                // 行高按实际内容：没有注释的候选不留注释那一行，否则整行下方就是一条
+                // 与内容无关的空白带（旧版固定 candidateViewHeight + commentHeight）。
+                // 空位（占位符为 null）不重绑，沿用它上一次的绑定结果，不在这里改高度。
+                if (getItem(position) != null) {
+                    holder.itemView.updateLayoutParams<FlexboxLayoutManager.LayoutParams> {
+                        height = holder.ui.itemHeightPx
+                    }
+                }
                 bindCandidateUiViewHolder(holder)
             }
         }

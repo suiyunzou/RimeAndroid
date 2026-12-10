@@ -26,9 +26,9 @@
 | 规则 | 当前行为 |
 | --- | --- |
 | 铺满与截断 | 候选从顶栏左端连续排到**展开按钮左缘**；一屏放不下的部分被条自身裁掉（末枚可能只露半个字），左右滑动取后面的候选。条不再铺到面板右缘——那样末枚会从展开按钮底下穿过，候选字与箭头叠在一起 |
-| 右端按钮 | 展开箭头（竖屏 `unrollButton`、横屏 `dropdownChevron`）与调试用的 🐛 都是覆盖层，在 `CandidateUi` 里**后加入**所以画在条之上；候选从它们下面穿过，命中区仍归按钮。候选条**不为箭头预留空白**（旧版横屏 `refreshBarSlots` 预留 40 dp、竖屏把条收在按钮左边） |
+| 右端按钮 | 展开箭头（竖屏 `unrollButton`、横屏 `dropdownChevron`）与调试用的 🐛 都是覆盖层，在 `CandidateUi` 里**后加入**所以画在条之上，命中区归按钮。竖屏的条本身截在箭头**左缘**（`endToStartOf(unrollButton)`），末枚候选被裁在箭头左边、不与图标叠字；横屏候选行的箭头是纯覆盖层，候选从它下面穿过（旧版横屏 `refreshBarSlots` 预留 40 dp 空白，已删除） |
 | 不留空洞 | 旧版把「右边界外的那一枚」整枚设成 `INVISIBLE`（`hideClippedTrailingCandidate`），被隐身的条目仍占着布局宽度 → 条中间出现一格空白。该逻辑已删除：现在**只裁不藏** |
-| 空内容候选 | 文本里没有任何可画字形（空串、纯空白、零宽/格式字符、独立组合记号）的候选不进入显示列表（`CandidatePolicy.hasVisibleText`）：它只剩 `minimumWidth` + 左右内边距，看起来就是一格空白。整屏都是空内容时返回空列表，不会被「整屏过滤兜底」放回来 |
+| 空内容候选 | 文本里没有任何可画字形（空串、纯空白、零宽/格式字符、独立组合记号）的候选不进入显示列表（`CandidatePolicy.hasVisibleText`）：它只剩 `minimumWidth` + 左右内边距，看起来就是一格空白。整屏都是空内容时返回空列表，不会被「整屏过滤兜底」放回来。这条规则只有一份实现（`CandidatePolicy.visiblePositions`），候选条、展开窗、分页候选窗三条路径都走它 |
 | 间距 | 相邻候选之间的间距只来自候选自己的左右内边距（主题 `candidate_padding`，参考主题 8 dp → 正文间距 16 dp），不额外加格间距 |
 | 展开窗 | 见下文「展开候选窗」：展开列表按自然宽度左对齐，不套用本节的截断规则 |
 
@@ -220,6 +220,7 @@
 | 规则 | 当前行为 |
 | --- | --- |
 | 条目宽度 | 按候选自身的**自然宽度**排（`flexGrow = 0`、`flexShrink = 0`），不按行等分。短候选（`@gmail.com` 这类）后面不再拖出一条空白 |
+| 条目高度 | 正文一格 + **只在实际画出注释时才多出的那一行**（`CandidateRowHeight`，由 `CandidateItemUi.itemHeightPx` 给出）。注释被隐藏（iOS 风格、窄面板缩字号、候选本身没注释）时不再留出注释带，行与行之间不会有与内容无关的空白 |
 | 行内对齐 | `JustifyContent.FLEX_START`，列表铺满面板宽度（`UnrolledCandidateLayout` 里 RecyclerView 取 `MATCH_PARENT`）：首枚贴面板左缘，末行只剩一枚候选时也不居中 |
 | 相邻间距 | 正文间距 = 2 × 主题 `candidate_padding`；不足 16 dp 时由 `FlexboxHorizontalDecoration` 补格间距（`UnrolledCandidateSpacing.extraGapDp`），左右各补一半。参考主题是 8 dp 内边距，正好 16 dp，不再叠加 |
 | 换行与滚动 | `FlexWrap.WRAP` + 纵向滚动：一屏放不下自动换行，行数超出面板就滚动；每次展开 `resetPosition()` 回到首行 |
@@ -250,6 +251,19 @@
 等其它 `ToolButton` 的 24 dp 默认值不变。横屏自绘箭头的高度在旧实现里被 `halfHeight / 2`
 画成声明值的一半（15.6 × 4.45 dp），本轮改为按 21 × 6 dp 显式绘制。
 
+## 分页候选窗（常显候选面板 / 外接键盘）
+
+开关在「候选窗」设置（`PopupCandidatesMode`）：选常显，或没有虚拟键盘（外接键盘）时，
+候选走引擎分页（`Candidates.Paged` → `CandidatesView` → `PagedCandidatesUi`），
+主候选条这一路不显示。它与候选条共用同一条「空内容行不占格」规则，但下标语义不同：
+
+| 规则 | 当前行为 |
+| --- | --- |
+| 空内容候选 | 与候选条同一份判定（`CandidatePolicy.visiblePositions`）：没有可画字形的行不进列表。候选下标是**页内下标**（`CandidateSelection.page`），所以这里只借这一条规则、不套用繁简/拉丁/生僻等引擎下标规则；删行时把原始页内下标一起带进条目，高亮与点选都按下标走，不按列表位置 |
+| 条目宽度 | 自然宽度（`PagedCandidateSizing.candidateFillsLine` 恒 false）。旧版竖排用 `MATCH_PARENT`，两个字的候选也被撑到面板宽度、正文右侧全白 |
+| 翻页箭头 | 只占自身内容宽度（`PagedCandidateSizing.paginationFlexGrow` 恒 0）。旧版 `flexGrow = 1f` 让它吃掉行内剩余宽度，一页不满一行时最后一枚候选与箭头之间空出一条 |
+| 整页都是空内容 | 候选列表为空，翻页箭头行照旧由适配器补上：面板不会变成一整屏空白格，也还能翻页 |
+
 ## 源码入口
 
 以下路径相对 `app/src/main/java/com/liyu/ime/`：
@@ -273,6 +287,8 @@
 | 横屏三形态（普通/悬浮/分割、55% 高度、悬浮把手与透明度） | `keyboard/LandscapeShapeGeometry.kt`、`keyboard/LandscapeShapeState.kt`、`bar/ui/LandscapeShapeButtonsUi.kt`、`keyboard/FloatingGripView.kt`、`core/InputView.kt`、`keyboard/KeyboardWindow.kt`、`keyboard/KeyboardView.kt`、`keyboard/KeyView.kt`、`core/TrimeInputMethodService.kt`（`onComputeInsets` / `requestInsetsRefresh`） |
 | 表情、符号与浅色笑脸 | `smart/ReferenceEmojiWindow.kt`、`smart/SymbolPadWindow.kt`、`smart/ReferenceEmojiIcon.kt` |
 | 展开候选窗排布与间距 | `candidates/unrolled/window/FlexboxUnrolledCandidateWindow.kt`、`candidates/unrolled/UnrolledCandidateLayout.kt`、`candidates/unrolled/decoration/FlexboxHorizontalDecoration.kt`、`candidates/unrolled/UnrolledCandidateSpacing.kt` |
+| 候选条目行高（正文 + 实际画出的注释） | `candidates/CandidateRowHeight.kt`、`candidates/CandidateItemUi.kt`（`itemHeightPx`、`commentVisible`） |
+| 分页候选窗（常显）排布与空行过滤 | `candidates/popup/PagedCandidatesUi.kt`、`candidates/popup/PagedCandidateSizing.kt`、`candidates/CandidatePolicy.kt`（`visiblePositions`） |
 | 候选条展开箭头（竖屏按钮 / 横屏下拉箭头） | `bar/ui/CandidateUi.kt`（`CandidateDropdownChevron`、`CHEVRON_SLOT_DP`）、`bar/ui/CandidateChevronGeometry.kt`、`bar/InputBarDelegate.kt`（`refreshBarSlots`） |
 | 页面切换 | `window/BoardWindow.kt`、`BoardWindowManager.kt` |
 | 截图提示 | `screenshot/ScreenshotChipView.kt`、`ScreenshotChipController.kt` |
