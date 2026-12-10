@@ -346,19 +346,20 @@ class SymbolPadView(context: Context) : View(context) {
         /**
          * 底栏分类图标的字号。
          *
-         * 参考图量到「中 / 英 / あ」的墨高 36–38 px（1080 px 宽，密度约 2.75），换算约 15 dp，
-         * 取 16 sp；图标格宽 28.9 dp，字形缩放在 [SymbolPadPainter] 里按格宽兜底。
+         * 参考图量到「中 / 英 / あ」的墨高 36–38 px（1080 px 宽，密度约 2.75），换算约 15 dp；
+         * 实机 16 sp 偏小、两行小图标显挤，取 17 sp（格宽 28.9 dp 仍放得下，字形缩放在
+         * [SymbolPadPainter] 里按格宽兜底）。
          */
-        const val ICON_SP = 16f
+        const val ICON_SP = 17f
 
-        /** 两行小图标（`+×/÷`、`$¥/€`、`一二/三`）每行的字号：参考图两行合起来约 40 px。 */
-        const val ICON_STACK_SP = 8.5f
+        /** 两行小图标（`+×/÷`、`$¥/€`、`一二/三`）每行的字号：17 sp 下取 9 sp 才不挤。 */
+        const val ICON_STACK_SP = 9f
 
         /** 二级胶囊里的字形字号：比底栏小一号。 */
         const val CHIP_SP = 14f
 
-        /** 底栏「最近使用」的线稿时钟直径：参考图量到 42 px ≈ 15 dp。 */
-        const val CLOCK_DP = 15f
+        /** 底栏「最近使用」的线稿时钟直径：17 sp 字号下同步放大到 16 dp。 */
+        const val CLOCK_DP = 16f
 
         /** 底栏格里的返回箭头宽度：参考图 40 px ≈ 13 dp。 */
         const val BAR_BACK_DP = 13f
@@ -418,7 +419,6 @@ internal object SymbolPadPainter {
             val boxes = geometry.row(page, rowIndex)
             row.keys.forEachIndexed { column, key ->
                 val box = boxes.getOrNull(column) ?: return@forEachIndexed
-                if (key.kind == SymbolPadKind.COMMIT && key.text.isEmpty()) return@forEachIndexed
                 drawKey(
                     canvas = canvas,
                     box = box,

@@ -9,11 +9,13 @@ package com.liyu.ime.smart
  *    标点/功能行（`符号 。 ， 、 ？ ！ . ⌫`）与底行（`← 😊 12/34 空格 换行`）。
  *  - **DETAIL**：微信输入法的详细符号页，顶部标点条 + 三行符号 + 底部分类栏：
  *    ```
- *    第 1 行  10 个符号，十键等分
- *    第 2 行  10 个符号，十键等分
- *    第 3 行  123 + 最多 7 个符号 + ⌫，按权重铺满整行
+ *    第 1 行  本页符号的一段，按本行键数等分铺满整行
+ *    第 2 行  本页符号的一段，按本行键数等分铺满整行
+ *    第 3 行  123 + 本行符号 + ⌫，按权重铺满整行
  *    分类栏   ← 与 11 个分类图标，等分整行
  *    ```
+ *    本页符号按 [SymbolPadSpec.rowCounts] 分到三行（26 → 10/10/6、23 → 8/8/7、
+ *    7 → 3/2/2），稀疏分类不会留下整行空白或行尾大洞。
  *
  * 为什么自绘：同一行里 `符号` 比标点宽、`⌫` 比标点略宽、空格吃掉剩余宽度，主题的等宽网格
  * 表达不了；这里是唯一一份几何，实机 [SymbolPadView] 与设置预览共用同一套权重。
@@ -134,11 +136,19 @@ object SymbolPadSpec {
      */
     const val FUNCTION_KEY_WEIGHT: Float = 1.2f
 
-    /** HOME / DETAIL 前两行的键数。 */
+    /** HOME / DETAIL 前两行最多放几个符号（一行最多 10 个）。 */
     const val SYMBOL_ROW_SIZE = 10
 
-    /** DETAIL 第三行 `123` 与 `⌫` 之间至少留几个符号格（参考图是 6）。 */
-    const val DETAIL_TAIL_SLOTS = 6
+    /** DETAIL 的符号行数：本页符号总是分到三行，不留整行空白。 */
+    const val DETAIL_ROWS = 3
+
+    /**
+     * 第三行的下限：本页符号按每行 10 个铺完后，第三行不足 6 个就把三行重新均分。
+     *
+     * 例如 23 个符号从 10/10/3 改成 8/8/7、7 个从 7/0/0 改成 3/2/2：稀疏页不会留下整行空白，
+     * 也不会在行尾攒出一个大洞。
+     */
+    const val SPARSE_TAIL = 6
 
     /**
      * HOME 底行：← / 😊 / 12/34 / 空格 / 换行。
@@ -160,8 +170,6 @@ object SymbolPadSpec {
     )
 
     private fun commit(label: String) = SymbolPadKey(SymbolPadKind.COMMIT, label, label)
-
-    private fun blank() = SymbolPadKey(SymbolPadKind.COMMIT, "")
 
     private fun row(vararg keys: SymbolPadKey) = SymbolPadRow(List(keys.size) { 1f }, keys.toList())
 
@@ -266,33 +274,59 @@ object SymbolPadSpec {
         }
     }
 
-    /** 三行符号：前两行各十格，第三行 `123 + 尾巴 + ⌫`。 */
-    private fun detailRows(symbols: List<String>): List<SymbolPadRow> {
-        val tail = symbols.drop(SYMBOL_ROW_SIZE * 2)
-        // 27 行的数据文件（假名、部首…）第三行多一个符号格，其余屏仍是 6 格。
-        val slots = maxOf(DETAIL_TAIL_SLOTS, tail.size)
-        return listOf(
-            symbolRow(symbols, 0),
-            symbolRow(symbols, SYMBOL_ROW_SIZE),
-            SymbolPadRow(
-                weights = listOf(FUNCTION_KEY_WEIGHT) + List(slots) { 1f } + FUNCTION_KEY_WEIGHT,
-                keys = buildList {
-                    add(SymbolPadKey(SymbolPadKind.NUMBERS, "123"))
-                    repeat(slots) { offset ->
-                        add(if (offset < tail.size) commit(tail[offset]) else blank())
-                    }
-                    add(SymbolPadKey(SymbolPadKind.DELETE, "⌫"))
-                },
-            ),
-        )
+    /**
+     * 一页的符号怎么分到三行。
+     *
+     * 先按每行最多 [SYMBOL_ROW_SIZE] 个铺；铺不满三行、或第三行不足 [SPARSE_TAIL] 个时，
+     * 改成把符号数**均分到三行**（每行至少 1 个、最多 10 个），保证三维都参与排版：
+     *
+     * ```
+     * 26 → 10 / 10 / 6      23 → 8 / 8 / 7       7 → 3 / 2 / 2
+     * 48（不会出现，一屏 ≤26）…                 2 → 1 / 1 / 0
+     * ```
+     *
+     * 符号少于 3 个时一行一个，剩余行留空（不可能靠均分填满三行）；这不是「空洞」，
+     * 而是最近使用才有一两个键时的极端情况。
+     */
+    fun rowCounts(symbols: Int): List<Int> {
+        if (symbols <= 0) return List(DETAIL_ROWS) { 0 }
+        val natural = ArrayList<Int>(DETAIL_ROWS)
+        var left = symbols
+        repeat(DETAIL_ROWS) {
+            val take = minOf(SYMBOL_ROW_SIZE, left)
+            natural += take
+            left -= take
+        }
+        if (natural.all { it > 0 } && natural.last() >= SPARSE_TAIL) return natural
+        val rows = minOf(DETAIL_ROWS, symbols)
+        val base = symbols / rows
+        val extra = symbols % rows
+        return List(DETAIL_ROWS) { index ->
+            if (index < rows) base + if (index < extra) 1 else 0 else 0
+        }
     }
 
-    /** 第 [start] 个符号起的十格；不足十格用空键补齐，保持整行等宽不塌缩。 */
-    private fun symbolRow(symbols: List<String>, start: Int): SymbolPadRow {
-        val keys = (0 until SYMBOL_ROW_SIZE).map { offset ->
-            symbols.getOrNull(start + offset)?.let(::commit) ?: blank()
+    /** 三行符号：每行按本行键数等分铺满整行，第三行是 `123 + 本行符号 + ⌫`。 */
+    private fun detailRows(symbols: List<String>): List<SymbolPadRow> {
+        val counts = rowCounts(symbols.size)
+        var start = 0
+        return counts.mapIndexed { index, count ->
+            val end = (start + count).coerceAtMost(symbols.size)
+            val rowSymbols = symbols.subList(start, end)
+            start = end
+            if (index < DETAIL_ROWS - 1) {
+                SymbolPadRow(List(rowSymbols.size) { 1f }, rowSymbols.map(::commit))
+            } else {
+                SymbolPadRow(
+                    weights = listOf(FUNCTION_KEY_WEIGHT) + List(rowSymbols.size) { 1f } + FUNCTION_KEY_WEIGHT,
+                    keys = buildList {
+                        add(SymbolPadKey(SymbolPadKind.NUMBERS, "123"))
+                        rowSymbols.forEach { add(commit(it)) }
+                        add(SymbolPadKey(SymbolPadKind.DELETE, "⌫"))
+                    },
+                )
+            }
         }
-        return SymbolPadRow(List(SYMBOL_ROW_SIZE) { 1f }, keys)
     }
 }
 
@@ -422,7 +456,7 @@ class SymbolPadGeometry(
         )
     }
 
-    /** 落在哪里：符号键、底栏格、二级胶囊；空隙、页外与空键返回 `null`。 */
+    /** 落在哪里：符号键、底栏格、二级胶囊；空隙与页外返回 `null`。 */
     fun hit(page: SymbolPadPage, x: Float, y: Float): SymbolPadHit? {
         if (x < 0f || y < 0f || x >= width || y >= height) return null
         if (page.isDetail) {
@@ -445,18 +479,14 @@ class SymbolPadGeometry(
     }
 
     private fun contentHit(page: SymbolPadPage, x: Float, y: Float): SymbolPadHit? {
+        if (y >= contentHeight(page)) return null
         val rowIndex = (y / pitch(page)).toInt().coerceIn(0, page.rows.size - 1)
         val boxes = row(page, rowIndex)
         boxes.forEachIndexed { column, box ->
-            if (box.contains(x, y) && !page[rowIndex][column].isBlank()) {
-                return SymbolPadHit(SymbolPadZone.CONTENT, rowIndex, column)
-            }
+            if (box.contains(x, y)) return SymbolPadHit(SymbolPadZone.CONTENT, rowIndex, column)
         }
         return null
     }
-
-    /** 空键：符号不足十格时占位用，不画也不吃触摸。 */
-    private fun SymbolPadKey.isBlank(): Boolean = kind == SymbolPadKind.COMMIT && text.isEmpty()
 
     companion object {
         /** HOME 的四行：数字 / 符号 / 标点功能 / 回字母页与空格回车。 */
