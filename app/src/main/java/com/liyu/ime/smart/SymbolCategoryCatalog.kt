@@ -8,14 +8,13 @@ import android.util.Log
  * 详细符号页的一屏。
  *
  * 一个数据文件就是该分类的一屏，但**一屏最多 [SymbolCategoryCatalog.SCREEN_CAPACITY] 个键**：
- * `other.txt`（48 行）与 `pair.txt`（29 行）装不下一屏，按屏数均分，免得最后剩一屏只有一个键；
- * 27 行的文件（假名、部首、`sequence_number_3`）仍是一屏，第三行因此多出一个符号格
- * （见 [SymbolPadSpec.DETAIL_TAIL_SLOTS]）。
+ * 超过时按屏数均分（48 → 24 + 24，29 → 15 + 14，27 → 14 + 13），既不留单键空屏，
+ * 也不让某一屏明显比别的屏长。
  */
 data class SymbolScreen(
     /** 屏 id：`文件名#序号`，翻页后仍能指回数据。 */
     val id: String,
-    /** 二级胶囊上那个字：该屏第一个可见字符（跳过变体选择符）。 */
+    /** 二级胶囊上的序号（`1`、`2`…）：统一用序号，不拿首字当标签——`⁰` 会被字体画成普通 0。 */
     val label: String,
     val symbols: List<String>,
 )
@@ -55,11 +54,10 @@ object SymbolCategoryCatalog {
     /**
      * 一屏最多几个键。
      *
-     * 微信每屏 26 个（10 + 10 + 6，第三行还挤着 `123` 与 `⌫`）；但随包数据有 9 个文件是 27 行，
-     * 按 26 切会在后面多出一屏只有 1 个键。所以上限取 27：第三行允许放 7 个符号，
-     * 其余屏仍是标准的 10 + 10 + 6。
+     * 微信每屏 26 个（10 + 10 + 6，第三行还挤着 `123` 与 `⌫`）。数据里 27 行的文件
+     * （假名、部首、`sequence_number_3`）按 26 均分成 14 + 13，不会切出只有 1 个键的屏。
      */
-    const val SCREEN_CAPACITY = 27
+    const val SCREEN_CAPACITY = 26
 
     /** 最近使用分类的 id；它的内容来自 [com.liyu.data.SymbolHistory]，不在资产里。 */
     const val RECENT_ID = "recent"
@@ -191,7 +189,13 @@ object SymbolCategoryCatalog {
             if (screens.isEmpty()) {
                 null
             } else {
-                SymbolCategory(definition.id, definition.title, definition.icon, screens)
+                // 胶囊按分类内的屏序号编号（一个分类可能来自多份文件，序号要连起来）。
+                SymbolCategory(
+                    definition.id,
+                    definition.title,
+                    definition.icon,
+                    screens.mapIndexed { index, screen -> screen.copy(label = "${index + 1}") },
+                )
             }
         }
     }
@@ -223,30 +227,16 @@ object SymbolCategoryCatalog {
     /**
      * 一个文件切成一到多屏。
      *
-     * 超过 [SCREEN_CAPACITY] 时按屏数**均分**（48 → 24 + 24，29 → 15 + 14），不按固定 27 切，
-     * 否则末尾会剩一屏只有两三个键。
+     * 超过 [SCREEN_CAPACITY] 时按屏数**均分**（48 → 24 + 24，29 → 15 + 14，27 → 14 + 13），
+     * 不按固定容量直切，否则末尾会剩一屏只有一两个键。胶囊标签是该分类内的屏序号。
      */
     fun screens(name: String, symbols: List<String>): List<SymbolScreen> {
         if (symbols.isEmpty()) return emptyList()
         val count = (symbols.size + SCREEN_CAPACITY - 1) / SCREEN_CAPACITY
         val size = (symbols.size + count - 1) / count
         return symbols.chunked(size).mapIndexed { index, chunk ->
-            SymbolScreen("$name#$index", chipLabel(chunk, index), chunk)
+            SymbolScreen("$name#$index", (index + 1).toString(), chunk)
         }
-    }
-
-    /** 胶囊上那个字：跳过 `◀︎`、`︎●` 前面的变体选择符与零宽连接符，否则格子是空的。 */
-    private fun chipLabel(symbols: List<String>, index: Int): String {
-        val first = symbols.firstOrNull().orEmpty()
-        var offset = 0
-        while (offset < first.length) {
-            val codePoint = first.codePointAt(offset)
-            if (codePoint != VARIATION_TEXT && codePoint != VARIATION_EMOJI && codePoint != ZWJ) {
-                return String(Character.toChars(codePoint))
-            }
-            offset += Character.charCount(codePoint)
-        }
-        return (index + 1).toString()
     }
 
     /** ASCII 可见字符：英文分类只收这一档。 */
@@ -294,9 +284,6 @@ object SymbolCategoryCatalog {
 
     private const val ASCII_START = 0x21
     private const val ASCII_END = 0x7e
-    private const val ZWJ = 0x200D
-    private const val VARIATION_TEXT = 0xFE0E
-    private const val VARIATION_EMOJI = 0xFE0F
 
     /** 括号与引号：ASCII 半角、全角与书名号一套，数学分类拿它做排除项。 */
     private val BRACKET_CHARS: Set<Char> = (
