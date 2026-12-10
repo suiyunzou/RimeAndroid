@@ -18,7 +18,7 @@ import org.kodein.di.DI
 import org.kodein.di.instance
 
 /**
- * 26 键 123 打开的数字面板窗口。
+ * 九宫格数字面板窗口：混合数字/符号页的 `12/34` 键打开它（26 键 `123` 先到混合页）。
  *
  * 为什么不是主题键盘页：符号条要压在前三行上、四格等分，主题的网格布局（行高统一、
  * 键不可跨行）表达不了；而 `Keyboard` 的九宫格几何属于其他支线的文件，不能在数字页里
@@ -47,7 +47,7 @@ class NumberPadWindow(di: DI) : BoardWindow.NoBarBoardWindow(di), InputBroadcast
             onCommit = { text -> if (text.isNotEmpty()) common.listener.onSmartAction("text:$text") }
             onDelete = { common.listener.onKey(KeyEvent.KEYCODE_DEL, 0) }
             onLetters = { backToKeyboard() }
-            onSymbols = { common.listener.onSmartAction("symbols") }
+            onSymbols = { common.listener.onSmartAction("symbols_detail") }
             onEmoji = { common.listener.onSmartAction("emoji") }
             onSpace = { common.listener.onKey(KeyEvent.KEYCODE_SPACE, 0) }
             onEnter = { common.listener.onKey(KeyEvent.KEYCODE_ENTER, 0) }

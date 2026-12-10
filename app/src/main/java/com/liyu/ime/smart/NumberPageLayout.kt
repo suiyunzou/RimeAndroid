@@ -2,15 +2,18 @@
 package com.liyu.ime.smart
 
 /**
- * 全键盘 123 打开的数字页。
+ * 全键盘 123 链路上的数字页。
  *
- * **只有一种形态：九宫格数字面板**（[NumberPadWindow]，3×4 数字格 + 左右两列各占一格宽）。
- * 用户要求的版式已经定死，设置里的「全键盘 123」切换项随之删除：旧偏好键 `number_page_style`
+ * **入口顺序**：26 键 `123` 先打开混合数字/符号页（`SymbolPadWindow` 的首页），该页 `12/34`
+ * 才进这里说的**九宫格数字面板**（[NumberPadWindow]，3×4 数字格 + 左右两列各占一格宽）。
+ * 两页各自都有回字母页的入口，来回不必经过字母页。
+ *
+ * 九宫格版式已定死：设置里的「全键盘 123」切换项随之删除，旧偏好键 `number_page_style`
  * 读过即忽略（[SmartInputPrefs.numberPageStyle] 恒返回 [DEFAULT_STYLE]），老值不会再让用户
  * 看到横排页。
  *
  * [STYLE_ROW] 与 [ROW_KEYBOARD] 只留给两条回退路径，不再由用户选择：
- * - 主题里两页九宫格页都缺时（老主题、被改过的主题副本），123 打开横排页而不是空键盘；
+ * - 主题里两页九宫格页都缺时（老主题、被改过的主题副本），切到横排页而不是空键盘；
  * - 横屏悬浮面板的 123：换 board 窗口会把悬浮面板整块 detach 掉，现有实现只能在同一窗口
  *   内切到横排页（见 `CommonKeyboardActionListener.openNumberPage`）。
  *

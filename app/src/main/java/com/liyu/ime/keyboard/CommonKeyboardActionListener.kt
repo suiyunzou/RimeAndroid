@@ -267,6 +267,9 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                         "calculator" -> windowManager.attachWindow(CalculatorWindow(di))
                         "quotes" -> windowManager.attachWindow(BookQuoteWindow(di))
                         "symbols" -> windowManager.attachWindow(SymbolPadWindow(di))
+                        // 详细符号页（底部一栏分类图标那页）：九宫格与混合数字页的「符号」键
+                        // 用它，避免先落回混合页再多点一次。
+                        "symbols_detail" -> windowManager.attachWindow(SymbolPadWindow(di))
                         "emoji_variants", "emoji_expand" -> attachEmojiWindow(emoticons = true)
                         "emoji" -> attachEmojiWindow()
                         "clipboard" -> handleClipboardWindow("smart")
@@ -395,23 +398,26 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
             }
 
             /**
-             * 123 键打开数字页。
+             * 123 键打开数字与符号页。
              *
-             * 形态固定为专用数字面板（`NumberPadWindow`）——运算符竖列要跨四行、左右两列各
-             * 占一格宽，主题的行网格表达不了。只有两条回退路径仍走主题键盘页：横屏悬浮面板
-             * （换 board 会把面板整块 detach 掉，只能同窗口切页）与主题缺九宫格页。
+             * 顺序按参考机：123 先进**混合数字 / 符号页**（`SymbolPadWindow` 的首页：`1`–`0`
+             * 那两行、中间标点行、底行 `← 😊 12/34 空格 回车`），再从该页的 `12/34` 进九宫格
+             * 数字面板（`NumberPadWindow`）。九宫格的 `符号` 键进详细符号页，所以这两页之间
+             * 来回都不需要经过字母页。
+             *
+             * 仍走主题键盘页的只有两条回退路径：横屏悬浮面板（换 board 会把面板整块 detach 掉，
+             * 只能在同窗口切页）与主题缺九宫格页（老主题、被改过的主题副本）。
              */
             private fun openNumberPage(requested: String) {
                 val target = numberPageTarget(requested)
                 if (NumberPageLayout.isT9NumberKeyboardId(target)) {
-                    // 悬浮面板是独立窗口：换 board（NumberPadWindow）会先把面板 detach 掉，
-                    // 实测点 123 整块键盘消失。悬浮态改在同一窗口内切到横排数字页：
-                    // 窗口、面板、拖动位置都不动，只换 Keyboard 实例与页内容。
+                    // 悬浮面板是独立窗口：换 board 会先把面板 detach 掉，实测点 123 整块键盘
+                    // 消失。悬浮态改在同一窗口内切到横排数字页：窗口、面板、拖动位置都不动。
                     if (isFloatingPanelScene()) {
                         keyboardWindow.switchKeyboard(NumberPageLayout.ROW_KEYBOARD)
                         return
                     }
-                    windowManager.attachWindow(NumberPadWindow(di))
+                    windowManager.attachWindow(SymbolPadWindow(di))
                     return
                 }
                 keyboardWindow.switchKeyboard(target)
