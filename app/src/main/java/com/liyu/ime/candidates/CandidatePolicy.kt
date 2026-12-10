@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.liyu.ime.candidates
 
+import com.liyu.ime.smart.CorrectionPresentation
 import com.liyu.ime.smart.PinyinSyllables
 
 /**
@@ -136,20 +137,27 @@ object CandidatePolicy {
      * 由调用方提供的引擎/界面状态拼出规则。
      *
      * @param schemaId 本次响应的方案 id（[com.liyu.core.CandidateContext.schemaId]）。
-     * @param compositionInput 本次组合的 preedit 或原始输入。
+     * @param compositionInput 本次组合的 preedit（为空表示这次响应拿不到 preedit）。
      * @param asciiMode 引擎 `ascii_mode` 选项状态。
      * @param traditional 当前方案是否输出繁体（`traditionalization` 开）。
+     * @param rawInput 引擎的原始输入串（[com.liyu.core.CandidateContext.appendedInput]），
+     *   **只在 preedit 为空时**用来判中文组合与音节数。内联 preedit 模式
+     *   （`InlinePreeditMode.COMPOSING_TEXT`）下 preedit 被宿主接管，框架缓存的
+     *   `CompositionProto` 是空的，这里不给兜底就等于「这次组合拿不到任何音节信息」。
      */
     fun rulesFor(
         schemaId: String,
         compositionInput: String,
         asciiMode: Boolean,
         traditional: Boolean,
+        rawInput: String? = null,
     ): Rules {
-        val chineseMode = isChineseComposition(schemaId, compositionInput, asciiMode)
+        // preedit 为空时才看原始输入：preedit 带撇号与软光标，是引擎自己的切分，比裸输入准。
+        val typed = if (compositionInput.isBlank()) rawInput.orEmpty() else compositionInput
+        val chineseMode = isChineseComposition(schemaId, typed, asciiMode)
         // 音节数在**是否启用长度上界之前**算：跨度判定（[CandidateLayering]）要用它，
         // 而长度上界是可以单独关掉的兜底开关。两者共用同一个来源，但互不依赖。
-        val syllables = if (chineseMode) inputSyllables(compositionInput) else 0
+        val syllables = if (chineseMode) inputSyllables(typed, compositionInput) else 0
         return Rules(
             chineseMode = chineseMode,
             simplified = !traditional,
@@ -165,37 +173,72 @@ object CandidatePolicy {
     }
 
     /**
-     * 输入串的音节数；拿不到就返回 `0`（表示这次组合不做长度约束）。
+     * 输入的音节数；拿不到就返回 `0`（表示这次组合不做长度约束、不判跨度）。
      *
-     * 两个来源，优先级固定：
+     * 三个来源，优先级固定：
      *
-     * 1. **preedit 的撇号切分**（权威）。Rime 在每个音节之间写分隔符，框架在入口把
+     * 1. **preedit 的撇号/空白切分**（权威）。Rime 在每个音节之间写分隔符，框架在入口把
      *    音节空格换成撇号（[com.liyu.core.PinyinSeparator]），所以 `en'en`、
      *    `ni'hao'ma` 就是引擎自己的切分，段数即音节数。双拼的 preedit 也是逐音节拼的
      *    （`z'j'en`），同样按段数算，不需要额外判定方案类型。
-     * 2. **整串最少音节切分**（兜底，[PinyinSyllables.minSplitCount]）：没有分隔符时
-     *    才用，且**单音节不给界**——`xian` 既可能是 `xian` 也可能是 `xi'an`，任何上界
-     *    都会误杀（`西安` 是合法候选），所以这种情形返回 `0`。
+     *    **单字母段也算一个音节**（`shu'r fa` 的 `r`）：`r`/`n`/`m` 既可能是独立音节，
+     *    也可能是儿化/鼻韵尾，但引擎既然在 preedit 里用撇号断开了，就按引擎的切分算。
+     *    `PinyinSyllables` 的音节表里没有单字母 `r`，所以这条**不能**退化成整串切分。
+     * 2. 调用方把 preedit 直接当 [input] 传进来的历史形态（单参数调用）：同上。
+     * 3. **整串最少音节切分**（兜底，[PinyinSyllables.minSplitCount]）：没有分隔符时才用，
+     *    且**单音节不给界**——`xian` 既可能是 `xian` 也可能是 `xi'an`，任何上界都会误杀
+     *    （`西安` 是合法候选），所以这种情形返回 `0`。
      *
      * 非拼音形态（数字、汉字、符号、`chatgpt` 这类切不开的串）一律返回 `0`：9 宫格、
      * 英文直出与混排不参与长度约束，宁可少拦也不能误杀。
+     *
+     * @param preedit 本次组合的 preedit；`null`（或空串）表示这次响应没有 preedit，
+     *   直接用 [input] 走第 3 条。内联 preedit 模式就是这种形态。
      */
-    fun inputSyllables(compositionInput: String): Int {
-        val text = compositionInput
-            .replace(SOFT_CURSOR, "")
-            .replace('\u00fc', 'v') // ü → v（`preedit_format` 只把 nv/lv 写成 nü/lü）
-            .replace('\u00dc', 'V')
-            .lowercase()
-        if (text.isEmpty()) return 0
-        val segments = text.split(APOSTROPHE, SPACE).filter { it.isNotEmpty() }
-        if (segments.isEmpty()) return 0
-        if (segments.size > 1) {
-            // 有分隔符就以段数为准；段里有非字母字符说明这不是拼音切分（例如混排串）。
-            return if (segments.all { segment -> segment.all { it in 'a'..'z' } }) segments.size else 0
-        }
-        val syllables = PinyinSyllables.minSplitCount(segments.first())
+    fun inputSyllables(input: String, preedit: String? = null): Int {
+        if (preedit != null) separatedSyllables(preedit)?.let { return it }
+        separatedSyllables(input)?.let { return it }
+        val syllables = PinyinSyllables.minSplitCount(foldSyllableText(input))
         return if (syllables >= 2) syllables else 0
     }
+
+    /**
+     * 按撇号/空白切分后的**段数**；没有分隔符、或段里出现非字母字符时返回 `null`
+     * （表示「这不是一次可信的拼音切分」）。
+     *
+     * 段数 ≥ 2 才算数：单段既可能是单音节（`xian`），也可能是没有分隔符的多音节串，
+     * 交给 [PinyinSyllables.minSplitCount] 去判。单字母段（`r`/`n`/`m`）照常计数——
+     * 撇号切分是引擎给出的，前端不拿音节表二次否决。
+     */
+    private fun separatedSyllables(text: String): Int? {
+        val folded = foldSyllableText(text)
+        if (folded.isEmpty()) return null
+        var segments = 0
+        var inSegment = false
+        for (char in folded) {
+            if (char == APOSTROPHE || char.isWhitespace()) {
+                if (inSegment) {
+                    segments++
+                    inSegment = false
+                }
+                continue
+            }
+            // 混排串（汉字、数字、英文缩写）不是拼音切分：整条不信，交给下面兜底。
+            if (char !in 'a'..'z') return null
+            inSegment = true
+        }
+        if (inSegment) segments++
+        return if (segments >= 2) segments else null
+    }
+
+    /**
+     * 折成「无调、小写、ü→v」的字母串，供切分与兜底共用。
+     *
+     * 软光标 `‸` 先丢掉（`soft_cursor` 打开时它就在 preedit 里），声调记号与 ü 的变音符
+     * 交给 [CorrectionPresentation.foldPinyin]（与候选拼写同一套折法）。
+     */
+    private fun foldSyllableText(text: String): String =
+        CorrectionPresentation.foldPinyin(text.replace(SOFT_CURSOR, "").lowercase())
 
     /**
      * 候选里**画得出来**的字符数（[hasVisibleText] 的计数版）。

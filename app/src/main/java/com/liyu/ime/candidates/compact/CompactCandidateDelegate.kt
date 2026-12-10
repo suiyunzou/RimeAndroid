@@ -532,6 +532,8 @@ class CompactCandidateDelegate(override val di: DI) : DIAware {
         compositionInput = candidateContext.composition.preedit.orEmpty(),
         asciiMode = rime.run { statusCached }.isAsciiMode,
         traditional = SpaceKeyLabel.script() == SpaceKeyLabel.TRADITIONAL,
+        // 内联 preedit 模式下 composition 是空的，原始输入是这次组合唯一还剩下的音节来源。
+        rawInput = candidateContext.appendedInput,
     )
 
     /** 展开窗与分页源使用同一份字形快照。 */

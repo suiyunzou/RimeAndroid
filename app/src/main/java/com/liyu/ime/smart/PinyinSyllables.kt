@@ -15,6 +15,11 @@ package com.liyu.ime.smart
  *
  * 表里带 `zh/ch/sh`、`lü/lv/lve` 等标准拼法；模糊音（z/zh、n/l、en/eng）不参与可达性
  * 判定——判定宁可把一串算成拼音（不给英文候选），也不能把正常拼音误判成英文。
+ *
+ * 另有三个**单字母**条目 `m`/`n`/`r`：普通话里它们不是独立音节，但输入法把它们当音节用
+ * ——`r` 是儿化尾，`n`/`m` 是「嗯/呣」类叹词，引擎在 preedit 里也按音节断开
+ * （`shu'r fa`）。少了它们 `shurfa` 这类串切不开（`shu` 之后剩 `rfa`），候选跨度与长度
+ * 上界就整条失效，所以单字母必须能落在音节表里。
  */
 object PinyinSyllables {
     /** 全部无调音节，空格分隔后按空白切分。 */
@@ -28,10 +33,13 @@ object PinyinSyllables {
         ji jia jian jiang jiao jie jin jing jiong jiu ju juan jue jun
         ka kai kan kang kao ke ken keng kong kou ku kua kuai kuan kuang kui kun kuo
         la lai lan lang lao le lei leng li lia lian liang liao lie lin ling liu lo long lou lu luan lun luo lv lve
+        m
         ma mai man mang mao me mei men meng mi mian miao mie min ming miu mo mou mu
+        n
         na nai nan nang nao ne nei nen neng ni nian niang niao nie nin ning niu nong nou nu nuan nuo nv nve
         o ou pa pai pan pang pao pei pen peng pi pian piao pie pin ping po pou pu
         qi qia qian qiang qiao qie qin qing qiong qiu qu quan que qun
+        r
         ran rang rao re ren reng ri rong rou ru rua ruan rui run ruo
         sa sai san sang sao se sen seng sha shai shan shang shao she shei shen sheng shi shou shu shua shuai shuan shuang shui shun shuo si song sou su suan sui sun suo
         ta tai tan tang tao te teng ti tian tiao tie ting tong tou tu tuan tui tun tuo
