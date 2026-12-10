@@ -433,6 +433,82 @@ bool ExtractSyllableTokens(std::string_view comment,
   return !out_tokens->empty();
 }
 
+bool HasCorrectionMarker(std::string_view comment) {
+  return comment.size() >= kCorrectionMarkerPrefix.size() &&
+         comment.compare(0, kCorrectionMarkerPrefix.size(),
+                         kCorrectionMarkerPrefix) == 0;
+}
+
+namespace {
+
+// Longest common subsequence of two short letter strings, two rolling rows.
+// Bounded by the syllable tables' own input ceiling, so the rows live on the
+// stack: this runs once per compatibility row and must not allocate.
+size_t CommonLetterRun(std::string_view a, std::string_view b) {
+  const size_t n = b.size();
+  if (a.empty() || n == 0 || n > kMaxEditSource) {
+    return 0;
+  }
+  size_t previous[kMaxEditSource + 1] = {};
+  size_t current[kMaxEditSource + 1] = {};
+  for (size_t i = 1; i <= a.size(); ++i) {
+    for (size_t j = 1; j <= n; ++j) {
+      current[j] = (a[i - 1] == b[j - 1])
+                       ? previous[j - 1] + 1
+                       : std::max(previous[j], current[j - 1]);
+    }
+    for (size_t j = 0; j <= n; ++j) {
+      previous[j] = current[j];
+      current[j] = 0;
+    }
+  }
+  return previous[n];
+}
+
+}  // namespace
+
+bool IsCorrectionReading(std::string_view typed, std::string_view reading) {
+  if (typed.empty() || reading.empty()) {
+    return false;
+  }
+  const std::string letters = FoldToneAndCompact(typed);
+  const std::string compact = FoldToneAndCompact(reading);
+  if (letters.empty() || compact.empty() || compact == letters) {
+    return false;
+  }
+  if (letters.size() > kMaxEditSource) {
+    return false;
+  }
+  // Completion: the reading only adds letters to the end of what was typed.
+  if (compact.size() > letters.size() &&
+      compact.compare(0, letters.size(), letters) == 0) {
+    return false;
+  }
+  return 3 * CommonLetterRun(compact, letters) >= 2 * letters.size();
+}
+
+std::string MarkCorrectionComment(std::string_view input,
+                                  std::string_view reading) {
+  if (reading.empty() || HasCorrectionMarker(reading)) {
+    return std::string(reading);
+  }
+  // The marker may never claim a correction that did not happen.  The repair
+  // lattice can hand back the typed spelling itself (a fragment that already is
+  // a legal syllable costs zero), and marking that row would turn an ordinary
+  // reading into a correction in both the menu and the feedback store.
+  if (FoldToneAndCompact(reading) == FoldToneAndCompact(input)) {
+    return std::string(reading);
+  }
+  std::string out;
+  out.reserve(kCorrectionMarkerPrefix.size() + input.size() + 1 +
+              reading.size());
+  out.append(kCorrectionMarkerPrefix);
+  out.append(input);
+  out.push_back('|');
+  out.append(reading);
+  return out;
+}
+
 EditResult ComputeEditOperations(std::string_view source, std::string_view target) {
   EditResult result;
   if (source.size() > kMaxEditSource || target.size() > kMaxEditTarget) {

@@ -22,7 +22,6 @@ namespace rime::liyu {
 
 namespace {
 
-constexpr std::string_view kLocalPrefix("\xe2\x81\xa3local:", 9);
 constexpr size_t kMinInput = 3;
 constexpr size_t kMaxInput = 80;
 constexpr size_t kMaxCandidates = 32;
@@ -222,14 +221,13 @@ class NeighborCorrectionTranslation : public Translation {
           continue;
         }
         ++count_;
-        std::string comment;
-        comment.reserve(kLocalPrefix.size() + 11 + input_.size() +
-                        spelling.size());
-        comment.append(kLocalPrefix);
-        comment.append("correction|");
-        comment.append(input_);
-        comment.push_back('|');
-        comment.append(spelling);
+        // `⁣local:correction|<typed>|<reading>`, exactly as the app's
+        // `CorrectionPresentation.parse` reads it: the reading (this row's own
+        // spelling) is the third field, so `ExtractSpelling` still returns the
+        // same letters and `char_grammar_filter::ReadingLetters` still counts
+        // them.  `MarkCorrectionComment` keeps the guard against a second prefix
+        // on a row that already carries one.
+        const std::string comment = MarkCorrectionComment(input_, spelling);
         // Same comment either way, so the row keeps its place in the menu and its
         // "not an exact reading" classification; only the type says whether the row
         // is allowed to represent the corrected sentence in row 2.

@@ -43,6 +43,52 @@ an<Candidate> MarkLiteralLeader(const an<Candidate>& candidate) {
   return New<ShadowCandidate>(candidate, kLiteralLeaderType);
 }
 
+// The comment a compatibility row ships.  `CompatibilityMatcher::Collect` matches
+// a reading against the typed keys *by initials*, so the row it returns can be a
+// different word than the one typed (`shurfa` -> `输入法`, reading `shū rù fǎ`):
+// the engine asked for it, the menu shows it, and without the protocol header the
+// app cannot tell it apart from a dictionary word - no `[纠错]` badge, no layer,
+// no feedback pair.  `IsCorrectionReading` is what keeps the marker honest: a row
+// whose reading merely continues the typed letters (`niha` -> `ni hao`) is the
+// user still typing and stays unmarked.
+std::string CompatComment(const an<Candidate>& candidate,
+                          const std::string& input) {
+  const std::string& comment = candidate->comment();
+  if (!IsCorrectionReading(input, comment)) {
+    return comment;
+  }
+  return MarkCorrectionComment(input, comment);
+}
+
+// One wrap, never two: `MarkCompatRow` keeps the row's own type and only replaces
+// the comment, while `MarkCompatLeader` is the leader wrapper and has to carry the
+// marked comment itself - nesting both would hide the `Phrase` underneath from
+// `Candidate::GetGenuineCandidate`, which stops at the first shadow.
+an<Candidate> WithComment(const an<Candidate>& candidate,
+                          std::string comment,
+                          const std::string& type) {
+  if (comment == candidate->comment()) {
+    return candidate;
+  }
+  return New<ShadowCandidate>(candidate, type, std::string(), std::move(comment),
+                              false);
+}
+
+an<Candidate> MarkCompatRow(const an<Candidate>& candidate,
+                            const std::string& input) {
+  std::string comment = CompatComment(candidate, input);
+  return WithComment(candidate, std::move(comment), candidate->type());
+}
+
+an<Candidate> MarkCompatLeader(const an<Candidate>& candidate,
+                               const std::string& input) {
+  if (!candidate || candidate->type() == kLiteralLeaderType) {
+    return candidate;
+  }
+  std::string comment = CompatComment(candidate, input);
+  return WithComment(candidate, std::move(comment), kLiteralLeaderType);
+}
+
 // Home-screen budget shared with the device contract: a fuzzy-only reading may not
 // occupy any of the first kTopSlots slots, but it must not be pushed further down
 // than the exact readings need.  See docs/specs/candidate-caret-touch.md (C7/C7a).
@@ -521,8 +567,17 @@ std::vector<an<Candidate>> KeyRepairCandidates(const std::string& input,
       // `correction_ranker_filter` but never reaches the menu through this
       // translator's segment, which is why the repair has to be offered as an
       // ordinary reading of the typed segment.
+      //
+      // The comment now carries the correction protocol (`local:correction|
+      // <typed>|<reading>`) instead of the bare spelling.  The spelling itself is
+      // the third field, so `ExtractSpelling`, the char-grammar filter's
+      // `ReadingLetters` and the ranker keep reading exactly the letters they read
+      // before, while the app can finally see that this row is a repair and not a
+      // dictionary word.  `MarkCorrectionComment` refuses to mark a reading that
+      // spells the typed keys, so this pass cannot invent a correction.
+      const std::string comment = MarkCorrectionComment(input, cand->comment());
       auto suggestion = New<SimpleCandidate>("missing_letter", segment.start,
-                                             segment.end, text, cand->comment(),
+                                             segment.end, text, comment,
                                              "");
       suggestion->set_quality(cand->quality());
       if (ctx->get_option("strict_local_repair_probe")) {
@@ -780,10 +835,17 @@ an<Translation> LiyuStrictLocalRepairTranslator::Query(const string& input,
       // repairs used to be prepended here, where a short input that also had a
       // compatibility reading lost its first-slots contract, and - worse - the
       // whole list was dropped by the fall-through below when there was none.
-      fifo->Append(MarkLiteralLeader(compatible.front()));
+      // The row that reaches the menu for a non-parsing short input is usually a
+      // compatibility row, not a repaired one: `CompatibilityMatcher::Collect`
+      // matches the reading by initials, so `shurfa` already comes back as
+      // `输入法` (comment `shū rù fǎ`) and the repair lattice's copy of that text is
+      // dropped by the engine's adjacent-duplicate pass in favour of this one.
+      // That is why the leader and the rest of the block are wrapped here instead
+      // of relying on the repair rows to carry the header.
+      fifo->Append(MarkCompatLeader(compatible.front(), input));
       for (const auto& cand : repairs) fifo->Append(cand);
       for (size_t i = 1; i < compatible.size(); ++i) {
-        fifo->Append(std::move(compatible[i]));
+        fifo->Append(MarkCompatRow(compatible[i], input));
       }
       return fifo->exhausted() ? nullptr : fifo;
     }
@@ -863,10 +925,10 @@ an<Translation> LiyuStrictLocalRepairTranslator::Query(const string& input,
           for (auto& cand : compat) {
             if (compat_head.empty()) compat_head = cand->text();
             if (!head_marked) {
-              head->Append(MarkLiteralLeader(cand));
+              head->Append(MarkCompatLeader(cand, input));
               head_marked = true;
             } else {
-              head->Append(std::move(cand));
+              head->Append(MarkCompatRow(cand, input));
             }
           }
         }
@@ -901,7 +963,7 @@ an<Translation> LiyuStrictLocalRepairTranslator::Query(const string& input,
   if (first && !is_short && !ctx->get_option("smart_sensitive_input") &&
       !ctx->get_option("ascii_mode")) {
     auto compat = CompatibilityMatcher::Collect(input, segment, &compat_env_);
-    for (auto& cand : compat) head->Append(std::move(cand));
+    for (auto& cand : compat) head->Append(MarkCompatRow(cand, input));
   }
 
   auto result = New<ChainedFallbackTranslation>(
