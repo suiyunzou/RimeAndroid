@@ -36,6 +36,11 @@ data class IndexedCandidate(
      * 就会在英文词前面多出半截汉字。见 `EnglishWordCandidates`。
      */
     val dropsComposition: Boolean = false,
+    /**
+     * 呈现层级（见 [CandidateLayering]）。只在显示列表上有效，不参与点选与分页；
+     * 默认 [CandidateLayer.EXACT] 表示「没有纠错信号，按完全匹配对待」。
+     */
+    val layer: CandidateLayer = CandidateLayer.EXACT,
 ) {
     val isSynthetic: Boolean get() = directCommit != null
 

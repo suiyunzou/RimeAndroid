@@ -211,6 +211,7 @@ class CandidateItemUi(
         highlighted: Boolean,
         allowAccent: Boolean = true,
         firstInRow: Boolean = false,
+        correctionTag: String? = null,
     ) {
         // 横屏「整行候选行」：行高、内边距、首枚白胶囊与绿字都按微信同机实测值走，
         // 其余形态仍是主题原样。
@@ -286,20 +287,38 @@ class CandidateItemUi(
             baseCommentText.isEmpty() -> badgeText
             else -> "$badgeText $baseCommentText"
         }
+        // 层号后缀（L1/L2）：让用户看得出这条是修出来的。层本身不改变正文与几何，
+        // 只给注释带多一段文字（见 `docs/specs/candidate-layering.md`）。
+        val tag = correctionTag.orEmpty()
         if (!theme.isIosStyle && correction != null && !correction.sentence) {
             val rendered = CorrectionStyleSpans.render(
                 CorrectionStyle.plan(correction.original, correction.corrected, CorrectionStyleSpans.selected(ctx)),
             )
-            comment.text = if (badgeText.isEmpty()) rendered else android.text.TextUtils.concat("$badgeText ", rendered)
+            comment.text = when {
+                badgeText.isNotEmpty() -> android.text.TextUtils.concat(
+                    "$badgeText ",
+                    rendered,
+                    if (tag.isEmpty()) "" else " $tag",
+                )
+                tag.isEmpty() -> rendered
+                else -> android.text.TextUtils.concat(rendered, " $tag")
+            }
         } else {
-            comment.text = commentText
+            // iOS 风格整体不画注释，层标也一并遵守，否则纠错行会成为唯一的注释。
+            val visibleTag = if (theme.isIosStyle) "" else tag
+            comment.text = when {
+                visibleTag.isEmpty() -> commentText
+                commentText.isEmpty() -> visibleTag
+                else -> "$commentText $visibleTag"
+            }
         }
         comment.setTextColor(cColor)
         // 窄面板（悬浮形态缩过字号）只留正文：注释/拼音/纠错说明/来源徽标会把一枚候选
         // 撑到半个面板宽，隐藏后同屏能多放两枚完整候选，也不会出现半枚字被裁掉。
         val hideComment = pillRow || shapeScale < COMPACT_COMMENT_SCALE
         if (hideComment) comment.text = ""
-        comment.isVisible = !hideComment && commentText.isNotEmpty()
+        // 只看最终文本：带层号后缀的纠错行即使注释正文为空（iOS 风格）也要露出来。
+        comment.isVisible = !hideComment && comment.text.isNotEmpty()
     }
 
     private companion object {
